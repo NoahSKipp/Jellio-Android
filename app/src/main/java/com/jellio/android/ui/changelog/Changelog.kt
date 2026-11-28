@@ -106,6 +106,15 @@ fun isBigRelease(version: String): Boolean {
 
 val CHANGELOG_RELEASES = listOf(
     ChangelogRelease(
+        version = "0.5.0",
+        title = "What's New in Jellio",
+        subtitle = "Version 0.5.0",
+        features = listOf(
+            ChangelogFeature(Icons.Filled.Tune, "Reading List Per Tab", "Your reading list now shows on the tab it belongs to: books on Books, manga on Manga and audiobooks on Audiobooks, instead of every entry appearing everywhere."),
+            ChangelogFeature(Icons.Filled.GraphicEq, "Add Audiobooks From the Player", "The audiobook player has a bookmark button, so you can add an audiobook to your reading list or remove it while you listen."),
+        ),
+    ),
+    ChangelogRelease(
         version = "0.4.2",
         title = "What's New in Jellio",
         subtitle = "Version 0.4.2",
