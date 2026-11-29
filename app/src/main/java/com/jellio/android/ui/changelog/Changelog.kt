@@ -106,6 +106,14 @@ fun isBigRelease(version: String): Boolean {
 
 val CHANGELOG_RELEASES = listOf(
     ChangelogRelease(
+        version = "0.6.0",
+        title = "What's New in Jellio",
+        subtitle = "Version 0.6.0",
+        features = listOf(
+            ChangelogFeature(Icons.Filled.Key, "Your Own Forgot Password Page", "If your server admin has set a Forgot password address, Forgot password on the sign-in screen now opens it in your browser instead of using Jellyfin's reset code. Without one, nothing changes."),
+        ),
+    ),
+    ChangelogRelease(
         version = "0.5.0",
         title = "What's New in Jellio",
         subtitle = "Version 0.5.0",
