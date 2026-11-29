@@ -89,6 +89,9 @@ import com.jellio.android.ui.theme.JellioTextSecondary
 @Composable
 fun LoginScreen(modifier: Modifier = Modifier, viewModel: LoginViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsState()
+    val forgotUrl by viewModel.forgotPasswordUrl.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var forgotUrlFallback by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) { viewModel.start() }
 
@@ -129,7 +132,22 @@ fun LoginScreen(modifier: Modifier = Modifier, viewModel: LoginViewModel = hiltV
             LoginMode.MANUAL -> ManualLoginForm(
                 uiState = uiState,
                 onLogin = { server, username, password -> viewModel.login(server, username, password) },
-                onForgotPassword = { username -> viewModel.showForgotPassword(username) },
+                forgotUrlFallback = forgotUrlFallback,
+                onForgotPassword = { username ->
+                    val url = forgotUrl
+                    if (url == null) {
+                        viewModel.showForgotPassword(username)
+                    } else {
+                        try {
+                            context.startActivity(
+                                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        } catch (err: android.content.ActivityNotFoundException) {
+                            forgotUrlFallback = url
+                        }
+                    }
+                },
                 onQuickConnect = { viewModel.startQuickConnect() },
             )
             LoginMode.FORGOT_USERNAME -> ForgotUsernameForm(
@@ -499,6 +517,7 @@ private fun ProfileTile(
 private fun ManualLoginForm(
     uiState: LoginUiState,
     onLogin: (String, String, String) -> Unit,
+    forgotUrlFallback: String?,
     onForgotPassword: (String) -> Unit,
     onQuickConnect: () -> Unit,
 ) {
@@ -628,6 +647,16 @@ private fun ManualLoginForm(
             modifier = Modifier.padding(top = 8.dp),
         ) {
             Text(text = string("auth_forgot_password"), modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+        }
+        if (forgotUrlFallback != null) {
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(
+                    text = forgotUrlFallback,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = JellioTextSecondary,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                )
+            }
         }
     }
 }

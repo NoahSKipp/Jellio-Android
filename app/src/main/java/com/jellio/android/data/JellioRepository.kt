@@ -295,6 +295,15 @@ class JellioRepository @Inject constructor(
         return api.getPublicUsers()
     }
 
+    suspend fun getForgotPasswordUrl(serverAddress: String): String? {
+        sessionManager.saveServerAddress(com.jellio.android.di.normalizeServerAddress(serverAddress))
+        return try {
+            parseForgotPasswordUrl(api.getAuthConfig().string())
+        } catch (err: Exception) {
+            null
+        }
+    }
+
     suspend fun quickSignIn(serverAddress: String, userId: String): LoginResult {
         val normalized = com.jellio.android.di.normalizeServerAddress(serverAddress)
         val entry = rememberedUsersStore.getRememberedUsers(normalized)[userId]

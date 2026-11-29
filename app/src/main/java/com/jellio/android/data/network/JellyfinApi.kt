@@ -182,6 +182,10 @@ interface JellyfinApi {
         @Query("useAnalyzerFallback") useAnalyzerFallback: Boolean,
     ): com.jellio.android.data.model.IntroCreditsScanDto
 
+    // Anonymous: the admin-set forgot-password address; older plugins answer 404.
+    @GET("Jellio/auth/config")
+    suspend fun getAuthConfig(): ResponseBody
+
     @GET("Jellio/grouplist")
     suspend fun getGrouplist(): com.jellio.android.data.model.GrouplistDto
 

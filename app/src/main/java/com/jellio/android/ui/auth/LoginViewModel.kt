@@ -44,6 +44,21 @@ class LoginViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
+    // Plugin-provided recovery address; null means the reset-code flow applies.
+    private val _forgotPasswordUrl = MutableStateFlow<String?>(null)
+    val forgotPasswordUrl: StateFlow<String?> = _forgotPasswordUrl.asStateFlow()
+    private var configServer: String? = null
+
+    private fun loadAuthConfig(serverAddress: String) {
+        if (configServer == serverAddress) return
+        configServer = serverAddress
+        _forgotPasswordUrl.value = null
+        viewModelScope.launch {
+            val url = repository.getForgotPasswordUrl(serverAddress)
+            if (configServer == serverAddress) _forgotPasswordUrl.value = url
+        }
+    }
+
     fun start() {
         loadProfiles(_uiState.value.serverAddress)
     }
@@ -57,6 +72,7 @@ class LoginViewModel @Inject constructor(
                 return@launch
             }
 
+            loadAuthConfig(serverAddress)
             val remembered = repository.getRememberedUsers(serverAddress).map { (userId, entry) ->
                 RememberedProfile(userId, entry.name, entry.primaryImageTag, entry.accessToken)
             }
