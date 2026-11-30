@@ -98,7 +98,7 @@ fun LoginScreen(modifier: Modifier = Modifier, viewModel: LoginViewModel = hiltV
     BackHandler(enabled = uiState.mode == LoginMode.MANUAL && uiState.canReturnToProfiles) {
         viewModel.backToProfiles()
     }
-    BackHandler(enabled = uiState.mode == LoginMode.FORGOT_USERNAME || uiState.mode == LoginMode.FORGOT_PIN) {
+    BackHandler(enabled = uiState.mode == LoginMode.FORGOT_USERNAME || uiState.mode == LoginMode.FORGOT_PIN || uiState.mode == LoginMode.FORGOT_EMAIL_SENT) {
         viewModel.cancelForgotPassword()
     }
     BackHandler(enabled = uiState.mode == LoginMode.QUICK_CONNECT) {
@@ -157,6 +157,9 @@ fun LoginScreen(modifier: Modifier = Modifier, viewModel: LoginViewModel = hiltV
             LoginMode.FORGOT_PIN -> ForgotPinForm(
                 uiState = uiState,
                 onSubmit = { pin, newPassword, confirmPassword -> viewModel.redeemPasswordReset(pin, newPassword, confirmPassword) },
+            )
+            LoginMode.FORGOT_EMAIL_SENT -> ForgotEmailSentForm(
+                onBack = { viewModel.cancelForgotPassword() },
             )
             LoginMode.QUICK_CONNECT -> QuickConnectForm(
                 uiState = uiState,
@@ -695,6 +698,30 @@ private fun ForgotUsernameForm(
             colors = com.jellio.android.ui.common.primaryButtonColors(),
         ) {
             Text(text = com.jellio.android.data.i18n.Strings.get("auth_send_reset_code"), modifier = Modifier.padding(horizontal = 32.dp, vertical = 14.dp))
+        }
+    }
+}
+
+@Composable
+private fun ForgotEmailSentForm(onBack: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 420.dp)
+            .padding(horizontal = 20.dp)
+            .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(text = com.jellio.android.data.i18n.Strings.get("auth_reset_email_title"), style = MaterialTheme.typography.titleLarge)
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(text = com.jellio.android.data.i18n.Strings.get("auth_reset_email_sent"), color = JellioTextSecondary)
+        Spacer(modifier = Modifier.height(24.dp))
+        Surface(
+            onClick = onBack,
+            shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(999.dp)),
+            colors = com.jellio.android.ui.common.primaryButtonColors(),
+        ) {
+            Text(text = com.jellio.android.data.i18n.Strings.get("auth_back_to_sign_in"), modifier = Modifier.padding(horizontal = 32.dp, vertical = 14.dp))
         }
     }
 }

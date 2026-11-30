@@ -16,7 +16,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import javax.inject.Inject
 
-enum class LoginMode { CHECKING, SERVER_ENTRY, PROFILE_PICKER, MANUAL, FORGOT_USERNAME, FORGOT_PIN, QUICK_CONNECT }
+enum class LoginMode { CHECKING, SERVER_ENTRY, PROFILE_PICKER, MANUAL, FORGOT_USERNAME, FORGOT_PIN, FORGOT_EMAIL_SENT, QUICK_CONNECT }
 
 data class RememberedProfile(val userId: String, val name: String, val primaryImageTag: String?, val accessToken: String? = null)
 
@@ -47,15 +47,20 @@ class LoginViewModel @Inject constructor(
     // Plugin-provided recovery address; null means the reset-code flow applies.
     private val _forgotPasswordUrl = MutableStateFlow<String?>(null)
     val forgotPasswordUrl: StateFlow<String?> = _forgotPasswordUrl.asStateFlow()
+    private var forgotPasswordMode = com.jellio.android.data.ForgotPasswordMode.CODE
     private var configServer: String? = null
 
     private fun loadAuthConfig(serverAddress: String) {
         if (configServer == serverAddress) return
         configServer = serverAddress
         _forgotPasswordUrl.value = null
+        forgotPasswordMode = com.jellio.android.data.ForgotPasswordMode.CODE
         viewModelScope.launch {
-            val url = repository.getForgotPasswordUrl(serverAddress)
-            if (configServer == serverAddress) _forgotPasswordUrl.value = url
+            val config = repository.getForgotPasswordConfig(serverAddress)
+            if (configServer == serverAddress) {
+                forgotPasswordMode = config.mode
+                _forgotPasswordUrl.value = config.url
+            }
         }
     }
 
@@ -205,10 +210,11 @@ class LoginViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isRequestingReset = true, resetStatus = com.jellio.android.data.i18n.Strings.get("auth_sending"))
-            val ok = repository.requestPasswordReset(_uiState.value.serverAddress, username)
+            val emailMode = forgotPasswordMode == com.jellio.android.data.ForgotPasswordMode.EMAIL
+            val ok = repository.requestPasswordReset(_uiState.value.serverAddress, username, quietClientErrors = emailMode)
             _uiState.value = if (ok) {
                 _uiState.value.copy(
-                    mode = LoginMode.FORGOT_PIN,
+                    mode = if (emailMode) LoginMode.FORGOT_EMAIL_SENT else LoginMode.FORGOT_PIN,
                     forgotPasswordUsername = username,
                     isRequestingReset = false,
                     resetStatus = com.jellio.android.data.i18n.Strings.get("auth_reset_code_sent"),

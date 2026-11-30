@@ -17,14 +17,29 @@ fun cleanForgotPasswordUrl(raw: String?): String? {
     return value
 }
 
-// Body of GET /Jellio/auth/config; the key may be camelCase or PascalCase.
-fun parseForgotPasswordUrl(json: String?): String? {
-    if (json.isNullOrBlank()) return null
-    return try {
-        val map = Moshi.Builder().build().adapter(Any::class.java).fromJson(json) as? Map<*, *>
-        val entry = map?.entries?.firstOrNull { (it.key as? String)?.equals("forgotPasswordUrl", ignoreCase = true) == true }
-        cleanForgotPasswordUrl(entry?.value as? String)
-    } catch (err: Exception) {
-        null
+enum class ForgotPasswordMode { CODE, EMAIL }
+
+data class ForgotPasswordConfig(val url: String?, val mode: ForgotPasswordMode) {
+    companion object {
+        val DEFAULT = ForgotPasswordConfig(null, ForgotPasswordMode.CODE)
     }
 }
+
+// Blank, missing or unknown values mean the reset-code flow.
+fun parseForgotPasswordMode(raw: String?): ForgotPasswordMode =
+    if (raw?.trim().equals("email", ignoreCase = true)) ForgotPasswordMode.EMAIL else ForgotPasswordMode.CODE
+
+// Body of GET /Jellio/auth/config; keys may be camelCase or PascalCase.
+fun parseForgotPasswordConfig(json: String?): ForgotPasswordConfig {
+    if (json.isNullOrBlank()) return ForgotPasswordConfig.DEFAULT
+    return try {
+        val map = Moshi.Builder().build().adapter(Any::class.java).fromJson(json) as? Map<*, *>
+            ?: return ForgotPasswordConfig.DEFAULT
+        fun field(name: String) = map.entries.firstOrNull { (it.key as? String)?.equals(name, ignoreCase = true) == true }?.value as? String
+        ForgotPasswordConfig(cleanForgotPasswordUrl(field("forgotPasswordUrl")), parseForgotPasswordMode(field("forgotPasswordMode")))
+    } catch (err: Exception) {
+        ForgotPasswordConfig.DEFAULT
+    }
+}
+
+fun parseForgotPasswordUrl(json: String?): String? = parseForgotPasswordConfig(json).url

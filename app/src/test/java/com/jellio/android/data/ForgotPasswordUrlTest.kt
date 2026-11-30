@@ -42,4 +42,31 @@ class ForgotPasswordUrlTest {
         assertNull(cleanForgotPasswordUrl("https:///path"))
         assertNull(cleanForgotPasswordUrl("https://exa mple.com"))
     }
+
+    @Test
+    fun parsesModeInBothCasings() {
+        assertEquals(ForgotPasswordMode.EMAIL, parseForgotPasswordConfig("""{"forgotPasswordMode":"email"}""").mode)
+        assertEquals(ForgotPasswordMode.EMAIL, parseForgotPasswordConfig("""{"ForgotPasswordMode":"EMAIL"}""").mode)
+        assertEquals(ForgotPasswordMode.EMAIL, parseForgotPasswordConfig("""{"forgotPasswordMode":" Email "}""").mode)
+        assertEquals(ForgotPasswordMode.CODE, parseForgotPasswordConfig("""{"ForgotPasswordMode":"code"}""").mode)
+    }
+
+    @Test
+    fun missingOrUnknownModeMeansCode() {
+        assertEquals(ForgotPasswordConfig.DEFAULT, parseForgotPasswordConfig(null))
+        assertEquals(ForgotPasswordConfig.DEFAULT, parseForgotPasswordConfig("not json"))
+        assertEquals(ForgotPasswordMode.CODE, parseForgotPasswordConfig("{}").mode)
+        assertEquals(ForgotPasswordMode.CODE, parseForgotPasswordConfig("""{"forgotPasswordMode":""}""").mode)
+        assertEquals(ForgotPasswordMode.CODE, parseForgotPasswordConfig("""{"forgotPasswordMode":"sms"}""").mode)
+        assertEquals(ForgotPasswordMode.CODE, parseForgotPasswordConfig("""{"forgotPasswordMode":null}""").mode)
+        assertEquals(ForgotPasswordMode.CODE, parseForgotPasswordConfig("""{"forgotPasswordMode":1}""").mode)
+    }
+
+    @Test
+    fun carriesUrlAndModeTogether() {
+        val config = parseForgotPasswordConfig("""{"forgotPasswordUrl":"https://a.example/r","forgotPasswordMode":"email"}""")
+        assertEquals("https://a.example/r", config.url)
+        assertEquals(ForgotPasswordMode.EMAIL, config.mode)
+        assertNull(parseForgotPasswordConfig("""{"forgotPasswordUrl":null,"forgotPasswordMode":"email"}""").url)
+    }
 }

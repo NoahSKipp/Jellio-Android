@@ -295,12 +295,12 @@ class JellioRepository @Inject constructor(
         return api.getPublicUsers()
     }
 
-    suspend fun getForgotPasswordUrl(serverAddress: String): String? {
+    suspend fun getForgotPasswordConfig(serverAddress: String): ForgotPasswordConfig {
         sessionManager.saveServerAddress(com.jellio.android.di.normalizeServerAddress(serverAddress))
         return try {
-            parseForgotPasswordUrl(api.getAuthConfig().string())
+            parseForgotPasswordConfig(api.getAuthConfig().string())
         } catch (err: Exception) {
-            null
+            ForgotPasswordConfig.DEFAULT
         }
     }
 
@@ -341,11 +341,14 @@ class JellioRepository @Inject constructor(
     fun bannerUrl(serverAddress: String, accessToken: String, userId: String): String =
         imageUrls.bannerUrl(serverAddress, accessToken, userId)
 
-    suspend fun requestPasswordReset(serverAddress: String, username: String): Boolean {
+    // quietClientErrors: a 4xx counts as sent, so the answer never reveals whether the account exists.
+    suspend fun requestPasswordReset(serverAddress: String, username: String, quietClientErrors: Boolean = false): Boolean {
         sessionManager.saveServerAddress(serverAddress)
         return try {
             api.requestPasswordReset(ForgotPasswordRequest(username))
             true
+        } catch (err: retrofit2.HttpException) {
+            quietClientErrors && err.code() in 400..499
         } catch (err: Exception) {
             false
         }
