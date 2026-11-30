@@ -106,6 +106,14 @@ fun isBigRelease(version: String): Boolean {
 
 val CHANGELOG_RELEASES = listOf(
     ChangelogRelease(
+        version = "0.7.0",
+        title = "What's New in Jellio",
+        subtitle = "Version 0.7.0",
+        features = listOf(
+            ChangelogFeature(Icons.Filled.Key, "Password Reset by Email", "If your server uses email instructions for password resets, Forgot password now tells you an email was sent and to check your spam folder, instead of asking for a reset code you do not have."),
+        ),
+    ),
+    ChangelogRelease(
         version = "0.6.0",
         title = "What's New in Jellio",
         subtitle = "Version 0.6.0",
