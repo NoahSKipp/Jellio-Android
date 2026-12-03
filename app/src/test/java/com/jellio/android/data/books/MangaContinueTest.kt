@@ -53,4 +53,12 @@ class LocalMangaDismissalTest {
         assertEquals(1, second.size)
         assertTrue(isLocallyDismissedManga(second, "k", "2026-02-01"))
     }
+
+    @Test
+    fun continueHoldsOnlyTheSeriesReadLast() {
+        val reads = listOf("a" to "2026-01-05T10:00:00Z", "b" to "2026-03-01T08:00:00Z", "c" to null, "d" to "")
+        assertEquals(listOf("b" to "2026-03-01T08:00:00Z"), mangaContinueEntries(reads) { it.second })
+        assertEquals(listOf("b", "a"), mangaContinueEntries(reads, limit = 2) { it.second }.map { it.first })
+        assertTrue(mangaContinueEntries(emptyList<String>()) { it }.isEmpty())
+    }
 }

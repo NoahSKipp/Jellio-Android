@@ -627,7 +627,7 @@ class BookshelfViewModel @Inject constructor(
         val continueCards = seriesList
             .filter { it.readCount in 1 until it.chapterCount || it.resumeChapterId != null }
             .filterNot { isMangaContinueDismissed(dismissed, it.key, it.lastReadAt) || isLocallyDismissedManga(localDismissed, it.key, it.lastReadAt) }
-            .take(15)
+            .let { mangaContinueEntries(it) { series -> series.lastReadAt } }
             .mapNotNull { series ->
                 val chId = series.resumeStreamChapterId
                 val itemId = series.resumeChapterId ?: series.firstChapterId ?: return@mapNotNull null

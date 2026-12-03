@@ -22,3 +22,13 @@ fun withLocalMangaDismissal(entries: Set<String>, seriesKey: String, lastReadAt:
 
 fun isLocallyDismissedManga(entries: Set<String>, seriesKey: String, lastReadAt: String?): Boolean =
     "${mangaShelfKey(seriesKey)}$LOCAL_SEPARATOR${mangaDismissalMarker(lastReadAt)}" in entries
+
+// Continue reading holds the series read last, nothing else: a series that was
+// never opened (imported, or only listed) has no read time and stays out.
+const val MANGA_CONTINUE_LIMIT = 1
+
+fun <T> mangaContinueEntries(entries: List<T>, lastReadAt: (T) -> String?, limit: Int = MANGA_CONTINUE_LIMIT): List<T> =
+    entries
+        .filter { !lastReadAt(it).isNullOrBlank() }
+        .sortedByDescending { lastReadAt(it).orEmpty() }
+        .take(limit)
