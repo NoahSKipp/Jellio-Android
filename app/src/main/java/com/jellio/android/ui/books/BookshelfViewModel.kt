@@ -16,6 +16,7 @@ import com.jellio.android.data.books.ShelfSnapshotStore
 import com.jellio.android.data.books.hiddenBookIds
 import com.jellio.android.data.books.isLocallyDismissedManga
 import com.jellio.android.data.books.isMangaContinueDismissed
+import com.jellio.android.data.books.mangaContinueEntries
 import com.jellio.android.data.books.mangaDismissalMarker
 import com.jellio.android.data.books.mangaShelfKey
 import com.jellio.android.data.books.InProgressReadingDto
