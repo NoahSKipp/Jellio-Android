@@ -27,7 +27,7 @@ fun isLocallyDismissedManga(entries: Set<String>, seriesKey: String, lastReadAt:
 // never opened (imported, or only listed) has no read time and stays out.
 const val MANGA_CONTINUE_LIMIT = 1
 
-fun <T> mangaContinueEntries(entries: List<T>, lastReadAt: (T) -> String?, limit: Int = MANGA_CONTINUE_LIMIT): List<T> =
+fun <T> mangaContinueEntries(entries: List<T>, limit: Int = MANGA_CONTINUE_LIMIT, lastReadAt: (T) -> String?): List<T> =
     entries
         .filter { !lastReadAt(it).isNullOrBlank() }
         .sortedByDescending { lastReadAt(it).orEmpty() }
