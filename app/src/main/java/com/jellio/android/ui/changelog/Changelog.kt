@@ -106,6 +106,14 @@ fun isBigRelease(version: String): Boolean {
 
 val CHANGELOG_RELEASES = listOf(
     ChangelogRelease(
+        version = "0.7.2",
+        title = "What's New in Jellio",
+        subtitle = "Version 0.7.2",
+        features = listOf(
+            ChangelogFeature(Icons.Filled.Widgets, "Floating Navigation and Hero Banner on Tablets", "Tablets now use the centered floating bottom bar and full-bleed swipeable Home hero banner instead of the stuck-open TV sidebar and split screen, with pull-to-refresh and Back buttons across secondary pages."),
+        ),
+    ),
+    ChangelogRelease(
         version = "0.7.1",
         title = "What's New in Jellio",
         subtitle = "Version 0.7.1",
