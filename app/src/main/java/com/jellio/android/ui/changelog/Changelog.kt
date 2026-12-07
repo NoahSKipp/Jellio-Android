@@ -106,6 +106,15 @@ fun isBigRelease(version: String): Boolean {
 
 val CHANGELOG_RELEASES = listOf(
     ChangelogRelease(
+        version = "0.7.1",
+        title = "What's New in Jellio",
+        subtitle = "Version 0.7.1",
+        features = listOf(
+            ChangelogFeature(Icons.Filled.Tune, "Continue Reading Shows the Latest Manga", "The Continue Reading row on the Manga tab now holds only the manga you read last, instead of every manga in your library, including ones you never opened."),
+            ChangelogFeature(Icons.Filled.Key, "Switching Accounts Works Again", "Switching to an account you signed in to before no longer sends you back to the password form for no reason. If it still fails, the message now says what went wrong."),
+        ),
+    ),
+    ChangelogRelease(
         version = "0.7.0",
         title = "What's New in Jellio",
         subtitle = "Version 0.7.0",
