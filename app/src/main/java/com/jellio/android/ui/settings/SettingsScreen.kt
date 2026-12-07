@@ -214,11 +214,13 @@ fun SettingsScreen(
     var contentHasFocus by remember { mutableStateOf(false) }
     var focusSeen by remember { mutableStateOf(false) }
     val isCompact = com.jellio.android.ui.common.isCompactScreen()
+    val isTouchMode = androidx.compose.ui.platform.LocalInputModeManager.current.inputMode ==
+        androidx.compose.ui.input.InputMode.Touch
     // Settings opens on its first menu section, so the d-pad starts where the
     // menu is. Another screen closing at the same moment can take focus back,
     // so it is asked again once if nothing in here has had it yet.
-    LaunchedEffect(isCompact) {
-        if (isCompact) return@LaunchedEffect
+    LaunchedEffect(isCompact, isTouchMode) {
+        if (isCompact || isTouchMode) return@LaunchedEffect
         repeat(3) {
             var granted = false
             repeat(25) {
@@ -456,11 +458,31 @@ fun SettingsScreen(
             }
         }
     } else {
+    val backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     Row(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = 32.dp, start = 48.dp, end = 48.dp)) {
         val currentCategoryFocus = categoryFocus.getValue(category)
         val categoryScrollState = rememberScrollState()
         Column(modifier = Modifier.width(310.dp)) {
-            Text(text = string("settings_title"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 24.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(bottom = 24.dp),
+            ) {
+                androidx.compose.material3.IconButton(
+                    onClick = { backDispatcher?.onBackPressed() },
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(JellioBgElevated),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = string("action_back"),
+                        tint = JellioText,
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(text = string("settings_title"), style = MaterialTheme.typography.titleLarge)
+            }
             Column(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier

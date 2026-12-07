@@ -401,9 +401,10 @@ fun LiveTvScreen(
                     val visibleIds = uiState.myStreams.map { it.id }.toSet()
                     val linkGroups = uiState.links.map { link -> link to flattenStreamLinks(listOf(link)).filter { it.id in visibleIds } }
                         .filter { it.second.isNotEmpty() }
+                    val bottomBarPadding = com.jellio.android.ui.nav.LocalBottomBarPadding.current
                     LazyColumn(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = PaddingValues(bottom = 48.dp),
+                        contentPadding = PaddingValues(bottom = 48.dp + bottomBarPadding),
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         if (linkGroups.isNotEmpty()) {

@@ -54,7 +54,7 @@ val LocalBottomBarPadding = compositionLocalOf { 0.dp }
 private val FloatingPillShape = RoundedCornerShape(999.dp)
 
 /**
- * Floating glassmorphic pill bottom navigation bar for Android phones.
+ * Floating glassmorphic pill bottom navigation bar for Android phones and tablets.
  * Displays Home, Search, Books/Manga/Audiobooks, Media Libraries, Downloads/More, and Profile.
  */
 @Composable
@@ -101,8 +101,8 @@ fun MobileBottomNav(
             shape = FloatingPillShape,
             shadowElevation = 12.dp,
             modifier = Modifier
-                .fillMaxWidth()
                 .widthIn(max = 520.dp)
+                .fillMaxWidth()
                 .height(62.dp)
                 .border(
                     width = 0.75.dp,

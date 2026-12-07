@@ -136,12 +136,14 @@ fun PosterRow(
     }
 
     val isCompact = com.jellio.android.ui.common.isCompactScreen()
-    val useLandscapeCard = progress && isCompact
+    val isTouchMode = androidx.compose.ui.platform.LocalInputModeManager.current.inputMode ==
+        androidx.compose.ui.input.InputMode.Touch
+    val useLandscapeCard = progress
 
     Column(modifier = modifier.padding(bottom = RowSpacing)) {
         RowTitle(
             text = section.title,
-            onClick = if (isCompact) onTitleClick else null,
+            onClick = onTitleClick,
         )
         val firstCard = remember { androidx.compose.ui.focus.FocusRequester() }
         val rowState = rememberTvRowState()
@@ -192,7 +194,7 @@ fun PosterRow(
                             onClick = onCardClick,
                             onOptionsClick = onCardOptions,
                             userImageUrl = userImageUrl,
-                            canExpand = !isCompact,
+                            canExpand = !isCompact && !isTouchMode,
                             onFocus = { focusedItem ->
                                 onItemFocus?.invoke(focusedItem)
                                 if (fetchPage != null && index >= displayItems.size - 4) {
@@ -217,7 +219,7 @@ fun PosterRow(
                 }
             }
         }
-        if (isCompact) {
+        if (isCompact || isTouchMode) {
             rowContent()
         } else {
             CompositionLocalProvider(LocalBringIntoViewSpec provides rememberTvHorizontalBringIntoViewSpec()) {
@@ -234,7 +236,7 @@ fun RowTitle(
     onClick: (() -> Unit)? = null,
 ) {
     val startPad = responsiveRowStartPadding()
-    if (onClick != null && com.jellio.android.ui.common.isCompactScreen()) {
+    if (onClick != null) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,

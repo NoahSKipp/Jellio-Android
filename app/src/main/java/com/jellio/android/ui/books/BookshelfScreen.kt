@@ -936,7 +936,7 @@ private fun BookshelfMainGrid(
     }
 
     val isCompact = isCompactScreen()
-    val bottomBarPadding = if (isCompact) LocalBottomBarPadding.current else 0.dp
+    val bottomBarPadding = LocalBottomBarPadding.current
     val continueTitle = if (state.activeTab == BookshelfTab.AUDIOBOOK) "Continue Listening" else "Continue Reading"
     val searching = state.searchQuery.isNotBlank()
     val hasContinue = continueList.isNotEmpty() && !searching

@@ -9,13 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.jellio.android.ui.common.TvVerticalRowBringIntoViewSpec
-import com.jellio.android.ui.home.RowHeaderHeight
-import com.jellio.android.ui.home.HeaderOverlap
-import com.jellio.android.ui.home.ShowcaseHost
 import com.jellio.android.ui.theme.JellioText
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -23,9 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import com.jellio.android.ui.common.isCompactScreen
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -126,46 +119,19 @@ fun LibraryScreen(
                 Text(text = com.jellio.android.ui.i18n.string("status_empty"), color = JellioTextSecondary)
             }
             else -> {
-                // The space this screen really gets, which can be less than the display.
-                val screenHeight = maxHeight
-                val density = LocalDensity.current
                 val isCompact = isCompactScreen()
                 val bottomBarPadding = LocalBottomBarPadding.current
                 val horizontalPad = if (isCompact) 16.dp else 48.dp
-                val rowsViewportHeight = screenHeight * 0.52f
-                val firstItem = featuredRow?.items?.firstOrNull()
-                    ?: uiState.mainRow?.items?.firstOrNull()
-                    ?: uiState.sections.firstNotNullOfOrNull { it.items.firstOrNull() }
-
-                if (!isCompact) {
-                    ShowcaseHost(
-                        highlighted = highlightedItem,
-                        fallback = firstItem,
-                        loadInfo = { item -> viewModel.showcaseInfo(session, item) },
-                        imageUrl = imageUrl,
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .fillMaxWidth()
-                            .height(screenHeight - rowsViewportHeight + HeaderOverlap),
-                    )
-                }
 
                 val listContent: @Composable () -> Unit = {
                     LazyColumn(
                         state = listState,
-                        modifier = if (isCompact) {
-                            Modifier
-                                .fillMaxSize()
-                                .clipToBounds()
-                        } else {
-                            Modifier
-                                .fillMaxWidth()
-                                .height(rowsViewportHeight)
-                                .clipToBounds()
-                                .focusRestorer()
-                        },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clipToBounds()
+                            .then(if (!isCompact) Modifier.focusRestorer() else Modifier),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                            bottom = if (isCompact) 24.dp + bottomBarPadding else rowsViewportHeight,
+                            bottom = 24.dp + bottomBarPadding,
                         ),
                     ) {
                         item(key = "header") {
@@ -229,27 +195,15 @@ fun LibraryScreen(
                     }
                 }
 
-                if (isCompact) {
-                    PullToRefreshBox(
-                        isRefreshing = isRefreshing,
-                        onRefresh = {
-                            isRefreshing = true
-                            viewModel.load(session, library)
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        listContent()
-                    }
-                } else {
-                    val defaultScrollSpec = LocalBringIntoViewSpec.current.scrollAnimationSpec
-                    val rowsSpec = remember(density) {
-                        TvVerticalRowBringIntoViewSpec(topInsetPx = with(density) { RowHeaderHeight.toPx() }, scrollAnimationSpec = defaultScrollSpec) { listState.canScrollBackward }
-                    }
-                    Box(modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
-                        CompositionLocalProvider(LocalBringIntoViewSpec provides rowsSpec) {
-                            listContent()
-                        }
-                    }
+                PullToRefreshBox(
+                    isRefreshing = isRefreshing,
+                    onRefresh = {
+                        isRefreshing = true
+                        viewModel.load(session, library)
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    listContent()
                 }
             }
         }
@@ -349,7 +303,7 @@ private fun LibraryHeader(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .statusBarsPadding()
-                .padding(top = 8.dp, bottom = 4.dp),
+                .padding(top = 16.dp, bottom = 8.dp),
         ) {
             Text(
                 text = title,

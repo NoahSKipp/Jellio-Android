@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -39,7 +38,6 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.repeatOnLifecycle
@@ -64,7 +62,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,8 +73,6 @@ import com.jellio.android.ui.common.Surface
 import androidx.tv.material3.Text
 import com.jellio.android.data.model.BaseItemDto
 import com.jellio.android.data.session.Session
-import com.jellio.android.ui.common.NoOpBringIntoViewSpec
-import com.jellio.android.ui.common.TvBringIntoViewSpec
 import com.jellio.android.ui.nav.LocalBottomBarPadding
 import com.jellio.android.ui.theme.JellioBg
 import com.jellio.android.ui.theme.JellioBgElevated
@@ -232,7 +227,7 @@ fun HomeScreen(
                 }
 
                 val layoutMode = com.jellio.android.ui.common.rememberWindowLayoutMode()
-                val isPortrait = layoutMode == com.jellio.android.ui.common.WindowLayoutMode.COMPACT_PORTRAIT
+                val useHeroCarousel = com.jellio.android.ui.common.shouldUseHeroCarousel(layoutMode)
                 val isCompact = layoutMode != com.jellio.android.ui.common.WindowLayoutMode.TABLET_OR_WIDE
                 val horizontalPad = if (isCompact) 16.dp else 52.dp
                 val bottomBarPadding = LocalBottomBarPadding.current
@@ -251,14 +246,13 @@ fun HomeScreen(
 
                 // The space this screen really gets, which can be less than the display.
                 val screenHeight = maxHeight
-                val density = LocalDensity.current
                 val rowsViewportHeight = screenHeight * 0.52f
                 val topFixtureHeight = screenHeight - rowsViewportHeight
                 val firstRowItem = uiState.rows.firstNotNullOfOrNull { (it as? PosterHomeRow)?.section?.items?.firstOrNull() }
-                val heroItems = remember(visibleRows, isPortrait) {
-                    if (isPortrait) selectMobileHeroItems(visibleRows) else emptyList()
+                val heroItems = remember(visibleRows, useHeroCarousel) {
+                    if (useHeroCarousel) selectMobileHeroItems(visibleRows) else emptyList()
                 }
-                if (!isPortrait) {
+                if (!useHeroCarousel) {
                     ShowcaseHost(
                         highlighted = highlightedItem,
                         fallback = firstRowItem,
@@ -271,7 +265,7 @@ fun HomeScreen(
                     )
                 }
 
-                // Scrollable rows (full height with scrollable hero on portrait phones; bottom viewport on TV/tablet)
+                // Scrollable rows (full height with scrollable hero on phones/tablets; bottom viewport on compact landscape)
                 val rowsContent: @Composable (Modifier) -> Unit = { columnModifier ->
                     LazyColumn(
                         state = listState,
@@ -294,10 +288,10 @@ fun HomeScreen(
                                 },
                             ),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                            bottom = if (isPortrait) bottomBarPadding + 24.dp else rowsViewportHeight,
+                            bottom = if (useHeroCarousel) bottomBarPadding + 24.dp else rowsViewportHeight,
                         ),
                     ) {
-                        if (isPortrait && !editMode) {
+                        if (useHeroCarousel && !editMode) {
                             item(key = "mobile_hero") {
                                 ShowcaseHost(
                                     highlighted = highlightedItem,
@@ -309,7 +303,7 @@ fun HomeScreen(
                                     onPlay = onPlay,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(430.dp),
+                                        .height(com.jellio.android.ui.common.heroCarouselHeightDp(layoutMode, screenHeight.value).dp),
                                 )
                             }
                         }
@@ -320,7 +314,7 @@ fun HomeScreen(
                                     onToggleEdit = { editMode = !editMode },
                                     onReset = { viewModel.resetCustomization() },
                                     modifier = Modifier
-                                        .then(if (isPortrait) Modifier.statusBarsPadding() else Modifier)
+                                        .then(if (useHeroCarousel) Modifier.statusBarsPadding() else Modifier)
                                         .padding(horizontal = horizontalPad, vertical = 8.dp),
                                 )
                             }
@@ -411,40 +405,24 @@ fun HomeScreen(
                     }
                 }
 
-                if (isCompact) {
-                    val containerModifier = if (isPortrait) {
-                        Modifier.fillMaxSize()
-                    } else {
-                        Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .height(rowsViewportHeight)
-                    }
-                    PullToRefreshBox(
-                        isRefreshing = isPullRefreshing,
-                        onRefresh = {
-                            isPullRefreshing = true
-                            refreshTriggerCount += 1
-                            viewModel.load(session, force = true)
-                        },
-                        modifier = containerModifier,
-                    ) {
-                        rowsContent(Modifier.fillMaxSize())
-                    }
+                val containerModifier = if (useHeroCarousel) {
+                    Modifier.fillMaxSize()
                 } else {
-                    val defaultScrollSpec = LocalBringIntoViewSpec.current.scrollAnimationSpec
-                    val verticalRowBringIntoViewSpec = remember(density) {
-                        val topInsetPx = with(density) { RowHeaderHeight.toPx() }
-                        com.jellio.android.ui.common.TvVerticalRowBringIntoViewSpec(topInsetPx = topInsetPx, scrollAnimationSpec = defaultScrollSpec) { listState.canScrollBackward }
-                    }
-                    CompositionLocalProvider(LocalBringIntoViewSpec provides verticalRowBringIntoViewSpec) {
-                        rowsContent(
-                            Modifier
-                                .align(Alignment.BottomStart)
-                                .fillMaxWidth()
-                                .height(rowsViewportHeight),
-                        )
-                    }
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .height(rowsViewportHeight)
+                }
+                PullToRefreshBox(
+                    isRefreshing = isPullRefreshing,
+                    onRefresh = {
+                        isPullRefreshing = true
+                        refreshTriggerCount += 1
+                        viewModel.load(session, force = true)
+                    },
+                    modifier = containerModifier,
+                ) {
+                    rowsContent(Modifier.fillMaxSize())
                 }
 
                 val clockStyle = com.jellio.android.data.prefs.DisplayPreferences.clockStyle

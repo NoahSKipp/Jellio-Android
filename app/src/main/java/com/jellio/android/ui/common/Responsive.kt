@@ -9,16 +9,27 @@ enum class WindowLayoutMode {
     TABLET_OR_WIDE, // Tablet / foldable / wide landscape (>= 600dp width and >= 500dp height)
 }
 
+fun windowLayoutModeFor(widthDp: Int, heightDp: Int): WindowLayoutMode = when {
+    widthDp < 600 -> WindowLayoutMode.COMPACT_PORTRAIT
+    heightDp < 500 -> WindowLayoutMode.COMPACT_LANDSCAPE
+    else -> WindowLayoutMode.TABLET_OR_WIDE
+}
+
+fun shouldUseBottomNav(mode: WindowLayoutMode): Boolean =
+    mode != WindowLayoutMode.COMPACT_LANDSCAPE
+
+fun shouldUseHeroCarousel(mode: WindowLayoutMode): Boolean =
+    mode != WindowLayoutMode.COMPACT_LANDSCAPE
+
+fun heroCarouselHeightDp(mode: WindowLayoutMode, viewportHeightDp: Float): Float = when (mode) {
+    WindowLayoutMode.TABLET_OR_WIDE -> (viewportHeightDp * 0.54f).coerceIn(380f, 520f)
+    else -> 430f
+}
+
 @Composable
 fun rememberWindowLayoutMode(): WindowLayoutMode {
     val config = LocalConfiguration.current
-    val widthDp = config.screenWidthDp
-    val heightDp = config.screenHeightDp
-    return when {
-        widthDp < 600 -> WindowLayoutMode.COMPACT_PORTRAIT
-        heightDp < 500 -> WindowLayoutMode.COMPACT_LANDSCAPE
-        else -> WindowLayoutMode.TABLET_OR_WIDE
-    }
+    return windowLayoutModeFor(config.screenWidthDp, config.screenHeightDp)
 }
 
 @Composable

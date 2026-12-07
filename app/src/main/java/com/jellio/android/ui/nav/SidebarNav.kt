@@ -75,6 +75,9 @@ private val SidebarLabelMaxWidth = 160.dp
 
 val SidebarReservedWidth get() = SidebarCollapsedWidth
 
+internal fun shouldExpandSidebar(hasFocus: Boolean, forceCollapsed: Boolean, isTouchMode: Boolean): Boolean =
+    hasFocus && !forceCollapsed && !isTouchMode
+
 @Composable
 fun SidebarNav(
     items: List<JellioRoute>,
@@ -93,8 +96,10 @@ fun SidebarNav(
     onFocusChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val isTouchMode = androidx.compose.ui.platform.LocalInputModeManager.current.inputMode ==
+        androidx.compose.ui.input.InputMode.Touch
     var expanded by remember { mutableStateOf(false) }
-    val visuallyExpanded = expanded && !forceCollapsed
+    val visuallyExpanded = shouldExpandSidebar(expanded, forceCollapsed, isTouchMode)
     val homeFocusRequester = remember { FocusRequester() }
     val entryRoute = if (items.contains(selected)) selected else JellioRoute.Home()
 
@@ -109,13 +114,13 @@ fun SidebarNav(
         label = "sidebarShadowAlpha",
     )
 
-    LaunchedEffect(Unit) { runCatching { restoreFocusRequester?.requestFocus() } }
+    LaunchedEffect(Unit) { if (!isTouchMode) runCatching { restoreFocusRequester?.requestFocus() } }
 
     // A closing panel hands focus back here before the rail is focusable
     // again; take it once it is.
     var wasBlocked by remember { mutableStateOf(!focusable) }
     LaunchedEffect(focusable) {
-        if (focusable && wasBlocked) runCatching { restoreFocusRequester?.requestFocus() }
+        if (focusable && wasBlocked && !isTouchMode) runCatching { restoreFocusRequester?.requestFocus() }
         wasBlocked = !focusable
     }
 

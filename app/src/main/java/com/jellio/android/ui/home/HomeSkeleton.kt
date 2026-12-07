@@ -73,31 +73,33 @@ fun SkeletonRow(landscape: Boolean = false, modifier: Modifier = Modifier) {
     }
 }
 
-// The whole Home while its first rows load: matches the mobile portrait hero + rows
-// or the wide/TV top banner + rows so placeholders sit where real items appear.
+// The whole Home while its first rows load: matches the mobile/tablet hero + rows
+// or the landscape/TV top banner + rows so placeholders sit where real items appear.
 @Composable
 fun HomeSkeleton(modifier: Modifier = Modifier) {
     val pulse = skeletonPulse()
-    val isCompactPortrait = com.jellio.android.ui.common.rememberWindowLayoutMode() ==
-        com.jellio.android.ui.common.WindowLayoutMode.COMPACT_PORTRAIT
+    val layoutMode = com.jellio.android.ui.common.rememberWindowLayoutMode()
+    val useHeroCarousel = com.jellio.android.ui.common.shouldUseHeroCarousel(layoutMode)
+    val heroHeight = if (layoutMode == com.jellio.android.ui.common.WindowLayoutMode.TABLET_OR_WIDE) 430.dp else 360.dp
     Column(modifier = modifier.fillMaxSize().clipToBounds()) {
-        if (isCompactPortrait) {
+        if (useHeroCarousel) {
             androidx.compose.foundation.layout.Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(360.dp)
+                    .height(heroHeight)
                     .skeletonFill(pulse, 0.dp),
             ) {
                 Column(
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier
-                        .align(androidx.compose.ui.Alignment.BottomStart)
+                        .align(androidx.compose.ui.Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 18.dp),
+                        .padding(horizontal = 24.dp, vertical = 22.dp),
                 ) {
                     Row(modifier = Modifier.width(220.dp).height(26.dp).skeletonFill(pulse, 8.dp)) {}
                     Row(modifier = Modifier.width(180.dp).height(14.dp).skeletonFill(pulse, 6.dp)) {}
-                    Row(modifier = Modifier.fillMaxWidth(0.88f).height(14.dp).skeletonFill(pulse, 6.dp)) {}
+                    Row(modifier = Modifier.width(320.dp).height(14.dp).skeletonFill(pulse, 6.dp)) {}
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(modifier = Modifier.width(104.dp).height(38.dp).skeletonFill(pulse, 20.dp)) {}
                         Row(modifier = Modifier.width(104.dp).height(38.dp).skeletonFill(pulse, 20.dp)) {}
@@ -105,7 +107,7 @@ fun HomeSkeleton(modifier: Modifier = Modifier) {
                 }
             }
             androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(16.dp))
-            SkeletonRow(landscape = false)
+            SkeletonRow(landscape = true)
             SkeletonRow(landscape = false)
         } else {
             Row(

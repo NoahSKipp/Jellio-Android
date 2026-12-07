@@ -144,7 +144,13 @@ fun ProfileScreen(
                 val achievements = uiState.achievements
                 val bannerImageUrl = remember(targetUserId) { bannerUrl(targetUserId) }
 
-                LazyColumn(state = listState, modifier = Modifier.fillMaxSize().focusRequester(contentFocusRequester).focusRestorer()) {
+                val bottomBarPadding = com.jellio.android.ui.nav.LocalBottomBarPadding.current
+
+                LazyColumn(
+                    state = listState,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomBarPadding),
+                    modifier = Modifier.fillMaxSize().focusRequester(contentFocusRequester).focusRestorer(),
+                ) {
                     item {
                         ProfileHeader(
                             bannerUrl = bannerImageUrl,

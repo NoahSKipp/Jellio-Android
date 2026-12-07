@@ -464,7 +464,8 @@ private fun JellioApp(
     }
 
     val layoutMode = com.jellio.android.ui.common.rememberWindowLayoutMode()
-    val useBottomNav = layoutMode == com.jellio.android.ui.common.WindowLayoutMode.COMPACT_PORTRAIT
+    val useBottomNav = com.jellio.android.ui.common.shouldUseBottomNav(layoutMode)
+    val inputModeManager = androidx.compose.ui.platform.LocalInputModeManager.current
     val isSecondaryMobileRoute = useBottomNav && (
         route is JellioRoute.Detail ||
             route is JellioRoute.Person ||
@@ -822,20 +823,22 @@ private fun JellioApp(
         }
 
         if (!route.isImmersive()) {
-            LaunchedEffect(route) {
-                sidebarForceCollapsed = true
-                snapshotFlow { sidebarHasRealFocus }.collect { hasFocus ->
-                    if (hasFocus && sidebarForceCollapsed) {
-                        var moved = focusManager.moveFocus(FocusDirection.Right)
-                        var tries = 0
-                        while (!moved && tries < 16 && sidebarHasRealFocus) {
-                            delay(150)
-                            moved = !sidebarHasRealFocus || focusManager.moveFocus(FocusDirection.Right)
-                            tries++
+            if (!useBottomNav) {
+                LaunchedEffect(route) {
+                    sidebarForceCollapsed = true
+                    snapshotFlow { sidebarHasRealFocus }.collect { hasFocus ->
+                        if (hasFocus && sidebarForceCollapsed) {
+                            var moved = focusManager.moveFocus(FocusDirection.Right)
+                            var tries = 0
+                            while (!moved && tries < 16 && sidebarHasRealFocus) {
+                                delay(150)
+                                moved = !sidebarHasRealFocus || focusManager.moveFocus(FocusDirection.Right)
+                                tries++
+                            }
+                            if (!moved) sidebarForceCollapsed = false
+                        } else if (!hasFocus) {
+                            sidebarForceCollapsed = false
                         }
-                        if (!moved) sidebarForceCollapsed = false
-                    } else if (!hasFocus) {
-                        sidebarForceCollapsed = false
                     }
                 }
             }
@@ -906,7 +909,9 @@ private fun JellioApp(
                 AccountSwitcherOverlay(
                     session = session,
                     onDismiss = {
-                        if (!useBottomNav) runCatching { sidebarFocusRequester.requestFocus() }
+                        if (!useBottomNav && inputModeManager.inputMode != androidx.compose.ui.input.InputMode.Touch) {
+                            runCatching { sidebarFocusRequester.requestFocus() }
+                        }
                         showAccountSwitcher = false
                     },
                     onViewProfile = { push(JellioRoute.Profile()) },
@@ -919,7 +924,9 @@ private fun JellioApp(
                 com.jellio.android.ui.notify.NotificationsOverlay(
                     onDismiss = {
                         showNotifications = false
-                        runCatching { sidebarFocusRequester.requestFocus() }
+                        if (!useBottomNav && inputModeManager.inputMode != androidx.compose.ui.input.InputMode.Touch) {
+                            runCatching { sidebarFocusRequester.requestFocus() }
+                        }
                     },
                     onOpenItem = { itemId -> onNavigateToDetail(itemId.replace("-", "")) },
                     onOpenLiveTv = { switchTab(JellioRoute.LiveTv) },
@@ -942,7 +949,9 @@ private fun JellioApp(
                     },
                     onComplete = {
                         showOnboarding = false
-                        runCatching { sidebarFocusRequester.requestFocus() }
+                        if (!useBottomNav && inputModeManager.inputMode != androidx.compose.ui.input.InputMode.Touch) {
+                            runCatching { sidebarFocusRequester.requestFocus() }
+                        }
                     },
                 )
             }
@@ -963,7 +972,9 @@ private fun JellioApp(
                     initialTab = quickHubInitialTab,
                     onDismiss = {
                         showNowPlayingDrawer = false
-                        runCatching { sidebarFocusRequester.requestFocus() }
+                        if (!useBottomNav && inputModeManager.inputMode != androidx.compose.ui.input.InputMode.Touch) {
+                            runCatching { sidebarFocusRequester.requestFocus() }
+                        }
                     },
                     onHandoff = { sess ->
                         showNowPlayingDrawer = false

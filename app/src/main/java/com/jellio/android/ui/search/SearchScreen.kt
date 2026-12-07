@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -210,6 +211,9 @@ fun SearchScreen(
     )
 
     val isCompact = com.jellio.android.ui.common.isCompactScreen()
+    val isTouchMode = androidx.compose.ui.platform.LocalInputModeManager.current.inputMode ==
+        androidx.compose.ui.input.InputMode.Touch
+    val useTouchSearch = isCompact || isTouchMode
     val horizontalPad = if (isCompact) 16.dp else 52.dp
     val topPad = if (isCompact) 16.dp else 32.dp
 
@@ -221,7 +225,7 @@ fun SearchScreen(
     ) {
         Text(text = com.jellio.android.ui.i18n.string("nav_search"), style = MaterialTheme.typography.titleLarge)
 
-        if (isCompact) {
+        if (useTouchSearch) {
             MobileSearchPill(
                 value = uiState.query,
                 onValueChange = { viewModel.onQueryChange(session, it) },
@@ -243,7 +247,10 @@ fun SearchScreen(
                     }
                 },
                 placeholder = com.jellio.android.ui.i18n.string("search_placeholder"),
-                modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 16.dp),
+                modifier = Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth()
+                    .padding(top = 14.dp, bottom = 16.dp),
             )
         } else {
             Row(
@@ -373,7 +380,7 @@ fun SearchScreen(
                         columns = GridCells.Fixed(columnCount),
                         horizontalArrangement = Arrangement.spacedBy(spacing),
                         verticalArrangement = Arrangement.spacedBy(if (isCompactPortrait) 12.dp else 16.dp),
-                        contentPadding = PaddingValues(bottom = 48.dp + if (isCompact) bottomBarPadding else 0.dp),
+                        contentPadding = PaddingValues(bottom = 48.dp + bottomBarPadding),
                         modifier = Modifier
                             .fillMaxSize()
                             .then(if (!isCompact) Modifier.focusRestorer(focusController.requesterFor(0)) else Modifier),
@@ -385,7 +392,7 @@ fun SearchScreen(
                                 item = item,
                                 imageUrl = imageUrl,
                                 onClick = {
-                                    if (isCompact) recordSearchTerm(uiState.query)
+                                    if (useTouchSearch) recordSearchTerm(uiState.query)
                                     onItemClick(item)
                                 },
                                 onOptionsClick = { openItemOptions(item) },
@@ -426,7 +433,7 @@ fun SearchScreen(
                                     item = item,
                                     imageUrl = imageUrl,
                                     onClick = {
-                                        if (isCompact) recordSearchTerm(uiState.query)
+                                        if (useTouchSearch) recordSearchTerm(uiState.query)
                                         onItemClick(item)
                                     },
                                     onOptionsClick = { openItemOptions(item) },
@@ -460,7 +467,7 @@ fun SearchScreen(
             uiState.hasSearched && uiState.suggestions != null -> {
                 val answer = uiState.suggestions!!
                 LazyColumn(
-                    contentPadding = PaddingValues(bottom = 48.dp + if (isCompact) bottomBarPadding else 0.dp),
+                    contentPadding = PaddingValues(bottom = 48.dp + bottomBarPadding),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     item(key = "intro", contentType = "intro") {
@@ -488,7 +495,7 @@ fun SearchScreen(
             uiState.hasSearched -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(text = com.jellio.android.ui.i18n.formatString("search_no_results_for", uiState.query), color = JellioTextSecondary)
             }
-            isCompact && uiState.query.isBlank() -> {
+            useTouchSearch && uiState.query.isBlank() -> {
                 MobileSearchIdleState(
                     recentSearches = recentSearches,
                     bottomBarPadding = bottomBarPadding,

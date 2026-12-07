@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -99,11 +100,16 @@ fun AudiobookMiniPlayer(
         val dismissThresholdPx = remember(density) { with(density) { 120.dp.toPx() } }
         val offsetX = remember(book.Id) { Animatable(0f) }
 
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
         Surface(
             color = Color.Transparent,
             shape = RoundedCornerShape(20.dp),
             shadowElevation = 12.dp,
             modifier = Modifier
+                .widthIn(max = 520.dp)
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
                 .offset { IntOffset(offsetX.value.roundToInt(), 0) }
@@ -264,6 +270,7 @@ fun AudiobookMiniPlayer(
                     totalDurationMs = state.totalDurationMs,
                 )
             }
+        }
         }
     }
 }

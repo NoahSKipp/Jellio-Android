@@ -186,16 +186,18 @@ fun DetailScreen(
     var episodeMenuTarget by remember { mutableStateOf<BaseItemDto?>(null) }
     val isCompact = com.jellio.android.ui.common.isCompactScreen()
     val isCompactPortrait = com.jellio.android.ui.common.rememberWindowLayoutMode() == com.jellio.android.ui.common.WindowLayoutMode.COMPACT_PORTRAIT
+    val isTouchMode = androidx.compose.ui.platform.LocalInputModeManager.current.inputMode ==
+        androidx.compose.ui.input.InputMode.Touch
     val bottomBarPadding = LocalBottomBarPadding.current
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val playButtonFocusRequester = remember { FocusRequester() }
     val listState = rememberLazyListState()
     LaunchedEffect(itemId) { viewModel.load(session, itemId) }
     androidx.compose.runtime.DisposableEffect(itemId) { onDispose { viewModel.onScreenHidden() } }
-    LaunchedEffect(uiState.item?.Id, isCompact) {
+    LaunchedEffect(uiState.item?.Id, isCompact, isTouchMode) {
         if (uiState.item != null) {
             listState.scrollToItem(0)
-            if (!isCompact) {
+            if (!isCompact && !isTouchMode) {
                 for (attempt in 0 until 30) {
                     withFrameNanos {}
                     if (runCatching { playButtonFocusRequester.requestFocus() }.isSuccess && attempt >= 1) {
@@ -209,8 +211,8 @@ fun DetailScreen(
         when {
             uiState.isLoading -> {
                 val loadingFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-                LaunchedEffect(isCompact) {
-                    if (!isCompact) {
+                LaunchedEffect(isCompact, isTouchMode) {
+                    if (!isCompact && !isTouchMode) {
                         runCatching { loadingFocus.requestFocus() }
                     }
                 }
@@ -395,41 +397,39 @@ fun DetailScreen(
             }
         }
 
-        if (isCompact) {
-            Surface(
-                onClick = { backDispatcher?.onBackPressed() },
-                shape = ClickableSurfaceDefaults.shape(shape = CircleShape),
-                colors = ClickableSurfaceDefaults.colors(
-                    containerColor = Color.Black.copy(alpha = 0.52f),
-                    contentColor = Color.White,
-                    focusedContainerColor = Color.Black.copy(alpha = 0.72f),
-                    focusedContentColor = Color.White,
+        Surface(
+            onClick = { backDispatcher?.onBackPressed() },
+            shape = ClickableSurfaceDefaults.shape(shape = CircleShape),
+            colors = ClickableSurfaceDefaults.colors(
+                containerColor = Color.Black.copy(alpha = 0.52f),
+                contentColor = Color.White,
+                focusedContainerColor = Color.Black.copy(alpha = 0.72f),
+                focusedContentColor = Color.White,
+            ),
+            border = ClickableSurfaceDefaults.border(
+                border = Border(
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                    shape = CircleShape,
                 ),
-                border = ClickableSurfaceDefaults.border(
-                    border = Border(
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
-                        shape = CircleShape,
-                    ),
-                    focusedBorder = Border(
-                        border = BorderStroke(2.dp, Color.White),
-                        shape = CircleShape,
-                    ),
+                focusedBorder = Border(
+                    border = BorderStroke(2.dp, Color.White),
+                    shape = CircleShape,
                 ),
-                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .statusBarsPadding()
-                    .padding(start = 16.dp, top = 12.dp)
-                    .size(40.dp),
-            ) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+            ),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .statusBarsPadding()
+                .padding(start = 16.dp, top = 12.dp)
+                .size(40.dp),
+        ) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
 
@@ -441,7 +441,7 @@ fun DetailScreen(
                     viewModel = friendsViewModel,
                     onDismiss = {
                         friendPickerOpen = false
-                        if (!isCompact) {
+                        if (!isCompact && !isTouchMode) {
                             runCatching { playButtonFocusRequester.requestFocus() }
                         }
                     },

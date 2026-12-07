@@ -92,18 +92,22 @@ fun HomeItemShowcase(
     heroItems: List<BaseItemDto> = emptyList(),
     loadInfo: (suspend (BaseItemDto) -> ShowcaseInfo)? = null,
 ) {
-    val isCompactPortrait = com.jellio.android.ui.common.rememberWindowLayoutMode() == com.jellio.android.ui.common.WindowLayoutMode.COMPACT_PORTRAIT
-    if (isCompactPortrait && heroItems.isNotEmpty()) {
+    val layoutMode = com.jellio.android.ui.common.rememberWindowLayoutMode()
+    val useHeroCarousel = com.jellio.android.ui.common.shouldUseHeroCarousel(layoutMode)
+    val isWide = layoutMode == com.jellio.android.ui.common.WindowLayoutMode.TABLET_OR_WIDE
+    if (useHeroCarousel && heroItems.isNotEmpty()) {
         MobileHeroCarousel(
             items = heroItems,
             imageUrl = imageUrl,
             loadInfo = loadInfo,
             onClick = onClick,
             onPlay = onPlay,
+            isWide = isWide,
             modifier = modifier,
         )
         return
     }
+    val isCompactPortrait = layoutMode == com.jellio.android.ui.common.WindowLayoutMode.COMPACT_PORTRAIT
     val haptics = LocalHapticFeedback.current
     val clickModifier = if (onClick != null && item != null) {
         Modifier.clickable { onClick(item) }
@@ -244,6 +248,7 @@ private fun MobileHeroCarousel(
     onClick: ((BaseItemDto) -> Unit)?,
     onPlay: ((BaseItemDto) -> Unit)?,
     modifier: Modifier = Modifier,
+    isWide: Boolean = false,
 ) {
     if (items.isEmpty()) return
     val pagerState = rememberPagerState(pageCount = { items.size })
@@ -285,6 +290,7 @@ private fun MobileHeroCarousel(
             val series = cached?.series
             val isEpisode = details.Type.equals("Episode", ignoreCase = true) || details.Type.equals("Season", ignoreCase = true)
             val title = if (isEpisode) details.SeriesName ?: series?.Name ?: details.Name.orEmpty() else details.Name.orEmpty()
+            val horizontalPad = if (isWide) 36.dp else 20.dp
 
             Box(
                 modifier = Modifier
@@ -296,6 +302,7 @@ private fun MobileHeroCarousel(
                     series = series,
                     imageUrl = imageUrl,
                     applySideMask = false,
+                    maxBackdropWidth = if (isWide) 1920 else 1280,
                     modifier = Modifier.fillMaxSize(),
                 )
                 // Smooth multi-stop vertical scrim fading seamlessly into JellioBg
@@ -322,8 +329,8 @@ private fun MobileHeroCarousel(
                         .fillMaxSize()
                         .statusBarsPadding()
                         .padding(
-                            start = 20.dp,
-                            end = 20.dp,
+                            start = horizontalPad,
+                            end = horizontalPad,
                             top = 12.dp,
                             bottom = if (items.size > 1) 28.dp else 16.dp,
                         ),
@@ -333,7 +340,7 @@ private fun MobileHeroCarousel(
                         series = series,
                         title = title,
                         imageUrl = imageUrl,
-                        isCompactPortrait = true,
+                        isCompactPortrait = !isWide,
                         centered = true,
                     )
                     ShowcaseMetadata(
@@ -348,12 +355,12 @@ private fun MobileHeroCarousel(
                         Text(
                             text = overview,
                             color = JellioText.copy(alpha = 0.84f),
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                            maxLines = 2,
+                            fontSize = if (isWide) 14.sp else 13.sp,
+                            lineHeight = if (isWide) 20.sp else 18.sp,
+                            maxLines = if (isWide) 3 else 2,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.widthIn(max = 360.dp),
+                            modifier = Modifier.widthIn(max = if (isWide) 560.dp else 360.dp),
                         )
                     }
                     if (onPlay != null || onClick != null) {
@@ -480,8 +487,11 @@ private fun ShowcaseBackdrop(
     imageUrl: (BaseItemDto, String, Int) -> String,
     modifier: Modifier,
     applySideMask: Boolean = true,
+    maxBackdropWidth: Int = 1280,
 ) {
-    val candidates = remember(item.Id, series?.Id) { posterBackdropCandidates(item, imageUrl, 1280, series = series) }
+    val candidates = remember(item.Id, series?.Id, maxBackdropWidth) {
+        posterBackdropCandidates(item, imageUrl, maxBackdropWidth, series = series)
+    }
     var index by remember(candidates) { mutableIntStateOf(0) }
     val url = candidates.getOrNull(index) ?: return
     val context = LocalContext.current
@@ -791,14 +801,17 @@ fun ShowcaseHost(
     onPlay: ((BaseItemDto) -> Unit)? = null,
     heroItems: List<BaseItemDto> = emptyList(),
 ) {
-    val isCompactPortrait = com.jellio.android.ui.common.rememberWindowLayoutMode() == com.jellio.android.ui.common.WindowLayoutMode.COMPACT_PORTRAIT
-    if (isCompactPortrait && heroItems.isNotEmpty()) {
+    val layoutMode = com.jellio.android.ui.common.rememberWindowLayoutMode()
+    val useHeroCarousel = com.jellio.android.ui.common.shouldUseHeroCarousel(layoutMode)
+    val isWide = layoutMode == com.jellio.android.ui.common.WindowLayoutMode.TABLET_OR_WIDE
+    if (useHeroCarousel && heroItems.isNotEmpty()) {
         MobileHeroCarousel(
             items = heroItems,
             imageUrl = imageUrl,
             loadInfo = loadInfo,
             onClick = onClick,
             onPlay = onPlay,
+            isWide = isWide,
             modifier = modifier,
         )
         return

@@ -67,7 +67,7 @@ fun RowListModal(
 ) {
     BackHandler(onBack = onDismiss)
     val isCompact = isCompactScreen()
-    val bottomBarPadding = if (isCompact) LocalBottomBarPadding.current else 0.dp
+    val bottomBarPadding = LocalBottomBarPadding.current
     var displayedItems by remember(items) { mutableStateOf(items) }
     var isLoadingRest by remember(items) { mutableStateOf(fetchAll != null || fetchPage != null) }
     // Paged rows load ROW_PAGE_SIZE titles at a time, the next page once the
