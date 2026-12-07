@@ -243,6 +243,72 @@ val CHANGELOG_RELEASES = listOf(
         ),
     ),
     ChangelogRelease(
+        version = "0.1.7",
+        title = "What's New in Jellio",
+        subtitle = "Version 0.1.7",
+        features = listOf(
+            ChangelogFeature(Icons.Filled.Tune, "Discover and Manga Reading", "Cover art loads from every source, manga in Discover opens or reads straight away, and Discover has a Books, Manga and Audiobooks switcher with genre and country filters."),
+            ChangelogFeature(Icons.Filled.Settings, "Menus Made for Phones", "Side menus and pickers open as bottom sheets on phones and fit properly on tablets, and unused TV-only settings are gone."),
+        ),
+    ),
+    ChangelogRelease(
+        version = "0.1.6",
+        title = "What's New in Jellio",
+        subtitle = "Version 0.1.6",
+        features = listOf(
+            ChangelogFeature(Icons.Filled.Sync, "Mihon Backup Import", "Import a Mihon or Tachiyomi backup from Settings and follow its progress, and set it up during first-time setup."),
+            ChangelogFeature(Icons.Filled.Info, "Better Wording and Layout", "Missing labels in all languages are filled in, leftover TV wording is replaced, and Feed cards line up on phones."),
+        ),
+    ),
+    ChangelogRelease(
+        version = "0.1.5",
+        title = "What's New in Jellio",
+        subtitle = "Version 0.1.5",
+        features = listOf(
+            ChangelogFeature(Icons.Filled.Info, "Covers and Labels Fixed", "Reader covers now load for books, audiobooks and local manga with a book icon when one is missing, and the Details button shows its proper name."),
+        ),
+    ),
+    ChangelogRelease(
+        version = "0.1.4",
+        title = "What's New in Jellio",
+        subtitle = "Version 0.1.4",
+        features = listOf(
+            ChangelogFeature(Icons.Filled.Tune, "Mobile and Tablet Overhaul", "Titles and icons are no longer cut off by the camera cutout, the bottom tab is now called Reader, Browse opens as a bottom sheet, and Home, Quick Hub, Reader and Downloads were reworked for phones."),
+        ),
+    ),
+    ChangelogRelease(
+        version = "0.1.3",
+        title = "What's New in Jellio",
+        subtitle = "Version 0.1.3",
+        features = listOf(
+            ChangelogFeature(Icons.Filled.Info, "Home Crash Fixed", "Fixed a crash that could close the app on the Home screen."),
+        ),
+    ),
+    ChangelogRelease(
+        version = "0.1.2",
+        title = "What's New in Jellio",
+        subtitle = "Version 0.1.2",
+        features = listOf(
+            ChangelogFeature(Icons.Filled.Info, "Crash Reports", "If the app ever crashes, the next launch shows a report you can copy and send."),
+        ),
+    ),
+    ChangelogRelease(
+        version = "0.1.1",
+        title = "What's New in Jellio",
+        subtitle = "Version 0.1.1",
+        features = listOf(
+            ChangelogFeature(Icons.Filled.Info, "Stability Fixes", "Fixed crashes after signing in, a problem with servers behind a sub-path, and issues on older Android versions."),
+        ),
+    ),
+    ChangelogRelease(
+        version = "0.1.0",
+        title = "What's New in Jellio",
+        subtitle = "Version 0.1.0",
+        features = listOf(
+            ChangelogFeature(Icons.Filled.Tune, "Touch and Stability", "All controls now work with touch, the Home screen no longer crashes after sign-in, and screens, the profile picker and navigation were laid out for phones."),
+        ),
+    ),
+    ChangelogRelease(
         version = "1.0.0",
         title = "What's New in Jellio",
         subtitle = "Version 1.0.0",
