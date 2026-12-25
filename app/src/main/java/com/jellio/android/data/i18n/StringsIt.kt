@@ -1034,6 +1034,8 @@ internal object StringsIt {
         m["downloads_choose_quality"] = "Scegli la qualità"
         m["downloads_parallel_title"] = "Download simultanei"
         m["downloads_parallel_desc"] = "Quanti elementi vengono scaricati contemporaneamente. Le conversioni del server vengono eseguite sempre una alla volta."
+        m["downloads_notif_channel"] = "Download"
+        m["downloads_notif_multi"] = "{count} download"
         m["downloads_scope_next_1"] = "Prossimo episodio"
         m["downloads_scope_next_5"] = "Prossimi 5 episodi"
         m["downloads_scope_next_10"] = "Prossimi 10 episodi"

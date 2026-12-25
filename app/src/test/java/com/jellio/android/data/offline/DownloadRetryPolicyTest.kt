@@ -150,4 +150,21 @@ class DownloadRetryPolicyTest {
         assertEquals(3, DownloadScheduler.selectStartable(q, 0, 0, 99, 10).size)
         assertEquals(1, DownloadScheduler.selectStartable(q, 0, 0, -4, 10).size)
     }
+
+    @Test
+    fun combinedProgressUsesBytesWhenSizesKnown() {
+        val p = combinedProgressPercent(
+            listOf(ProgressSample(500, 1000, 0.5f), ProgressSample(0, 3000, 0f)),
+        )
+        assertEquals(12, p)
+    }
+
+    @Test
+    fun combinedProgressFallsBackToAverage() {
+        val p = combinedProgressPercent(
+            listOf(ProgressSample(0, 0, 0.5f), ProgressSample(10, 100, 1f)),
+        )
+        assertEquals(75, p)
+        assertEquals(null, combinedProgressPercent(emptyList()))
+    }
 }

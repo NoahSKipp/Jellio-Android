@@ -144,3 +144,18 @@ object DownloadScheduler {
         return picked
     }
 }
+
+data class ProgressSample(val bytes: Long, val total: Long, val progress: Float)
+
+/** Overall progress in 0..100 for the notification; null when nothing is active. */
+fun combinedProgressPercent(samples: List<ProgressSample>): Int? {
+    if (samples.isEmpty()) return null
+    val allSized = samples.all { it.total > 0L }
+    val ratio = if (allSized) {
+        val total = samples.sumOf { it.total }
+        samples.sumOf { it.bytes.coerceIn(0L, it.total) }.toDouble() / total.toDouble()
+    } else {
+        samples.sumOf { it.progress.coerceIn(0f, 1f).toDouble() } / samples.size
+    }
+    return (ratio * 100.0).toInt().coerceIn(0, 100)
+}

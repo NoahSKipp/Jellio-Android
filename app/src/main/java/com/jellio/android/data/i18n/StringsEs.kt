@@ -1034,6 +1034,8 @@ internal object StringsEs {
         m["downloads_choose_quality"] = "Elige la calidad"
         m["downloads_parallel_title"] = "Descargas simultáneas"
         m["downloads_parallel_desc"] = "Cuántos elementos se descargan a la vez. Las conversiones del servidor se ejecutan siempre de una en una."
+        m["downloads_notif_channel"] = "Descargas"
+        m["downloads_notif_multi"] = "{count} descargas"
         m["downloads_scope_next_1"] = "Siguiente episodio"
         m["downloads_scope_next_5"] = "Siguientes 5 episodios"
         m["downloads_scope_next_10"] = "Siguientes 10 episodios"

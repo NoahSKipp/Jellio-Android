@@ -59,6 +59,9 @@ class MainActivity : ComponentActivity() {
     @javax.inject.Inject
     lateinit var nowPlayingManager: com.jellio.android.data.nowplaying.NowPlayingManager
 
+    @javax.inject.Inject
+    lateinit var offlineDownloadManager: com.jellio.android.data.offline.OfflineDownloadManager
+
     private val quickHubGate = QuickHubKeyGate()
     private var quickHubHoldJob: kotlinx.coroutines.Job? = null
     private var quickHubHeldDown: KeyEvent? = null
@@ -263,6 +266,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         nowPlayingManager.onAppStarted()
+        offlineDownloadManager.onAppForeground()
     }
 
     override fun onStop() {

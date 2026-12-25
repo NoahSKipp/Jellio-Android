@@ -1034,6 +1034,8 @@ internal object StringsDe {
         m["downloads_choose_quality"] = "Qualität wählen"
         m["downloads_parallel_title"] = "Gleichzeitige Downloads"
         m["downloads_parallel_desc"] = "Wie viele Titel gleichzeitig geladen werden. Serverumwandlungen laufen immer einzeln."
+        m["downloads_notif_channel"] = "Downloads"
+        m["downloads_notif_multi"] = "{count} Downloads"
         m["downloads_scope_next_1"] = "Nächste Folge"
         m["downloads_scope_next_5"] = "Nächste 5 Folgen"
         m["downloads_scope_next_10"] = "Nächste 10 Folgen"

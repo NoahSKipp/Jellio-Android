@@ -164,6 +164,13 @@ class OfflineDownloadManager @Inject constructor(
     private val activeJobs = ConcurrentHashMap<String, Job>()
     private var processorJob: Job? = null
 
+    private val locks by lazy { DownloadLocks(context) }
+    private val _processing = MutableStateFlow(false)
+    val processing: StateFlow<Boolean> = _processing.asStateFlow()
+
+    @Volatile
+    private var suspended = false
+
     private val connectivity by lazy { DownloadConnectivity(context) }
     private val wakeSignal = Channel<Unit>(Channel.CONFLATED)
     private val retryTrackers = ConcurrentHashMap<String, RetryTracker>()
@@ -212,7 +219,7 @@ class OfflineDownloadManager @Inject constructor(
             sessionManager.sessionFlow.collect { session ->
                 cachedUserId = session?.userId
                 if (session != null) {
-                    triggerQueueProcessing()
+                    triggerQueueProcessing(respectSuspension = true)
                     replaySyncQueue()
                 }
             }
@@ -617,11 +624,46 @@ class OfflineDownloadManager @Inject constructor(
         it.status == OfflineDownloadItem.STATUS_QUEUED ||
             (it.status == OfflineDownloadItem.STATUS_DOWNLOADING && !activeJobs.containsKey(it.id))
 
-    private fun triggerQueueProcessing() {
+    private fun triggerQueueProcessing(respectSuspension: Boolean = false) {
+        if (respectSuspension && suspended) return
+        suspended = false
         wakeSignal.trySend(Unit)
+        var launched = false
         synchronized(queueWakeLock) {
             if (processorJob?.isActive == true) return
+            _processing.value = true
             processorJob = scope.launch { runProcessor() }
+            launched = true
+        }
+        if (launched) DownloadForegroundService.start(context)
+    }
+
+    /** Called when the app comes to the foreground: resumes a queue stopped by the system. */
+    fun onAppForeground() {
+        if (_downloads.value.none { isRunnable(it) }) return
+        if (processorJob?.isActive == true) {
+            if (!suspended) DownloadForegroundService.start(context)
+            return
+        }
+        triggerQueueProcessing()
+    }
+
+    /** Android ended the dataSync service (time limit): park the active items as queued. */
+    fun onServiceTimeout() {
+        suspended = true
+        activeJobs.values.toList().forEach { it.cancel() }
+        scope.launch {
+            _downloads.value
+                .filter { it.status == OfflineDownloadItem.STATUS_DOWNLOADING }
+                .forEach { entry ->
+                    updateItem(entry.id) {
+                        it.copy(
+                            status = OfflineDownloadItem.STATUS_QUEUED,
+                            errorMessage = "Paused by Android, continues when the app opens",
+                        )
+                    }
+                }
+            wakeSignal.trySend(Unit)
         }
     }
 
@@ -629,6 +671,7 @@ class OfflineDownloadManager @Inject constructor(
         connectivity.register { onNetworkBack() }
         try {
             while (true) {
+                if (suspended) break
                 val now = System.currentTimeMillis()
                 val queued = _downloads.value.filter { isRunnable(it) }
                 val candidates = queued
@@ -671,9 +714,10 @@ class OfflineDownloadManager @Inject constructor(
             connectivity.unregister()
             synchronized(queueWakeLock) {
                 processorJob = null
+                _processing.value = false
             }
             // An item queued while the loop was exiting would otherwise wait for the next trigger.
-            if (_downloads.value.any { isRunnable(it) }) triggerQueueProcessing()
+            if (_downloads.value.any { isRunnable(it) }) triggerQueueProcessing(respectSuspension = true)
         }
     }
 
@@ -1022,6 +1066,20 @@ class OfflineDownloadManager @Inject constructor(
         allowResume: Boolean,
         onProgress: suspend (bytesDownloaded: Long, totalBytes: Long) -> Unit,
     ) {
+        locks.begin()
+        try {
+            streamToFileLocked(url, dest, allowResume, onProgress)
+        } finally {
+            locks.end()
+        }
+    }
+
+    private suspend fun streamToFileLocked(
+        url: String,
+        dest: File,
+        allowResume: Boolean,
+        onProgress: suspend (bytesDownloaded: Long, totalBytes: Long) -> Unit,
+    ) {
         val partFile = File(dest.parentFile, "${dest.name}.part")
         val existingBytes = if (allowResume && partFile.exists()) partFile.length() else 0L
         if (!allowResume && partFile.exists()) {
@@ -1066,6 +1124,7 @@ class OfflineDownloadManager @Inject constructor(
                             val now = System.currentTimeMillis()
                             if (now - lastEmit >= PROGRESS_INTERVAL_MS) {
                                 lastEmit = now
+                                locks.renewIfDue()
                                 reported = downloaded
                                 onProgress(downloaded, totalBytes)
                             }

@@ -1034,6 +1034,8 @@ internal object StringsPt {
         m["downloads_choose_quality"] = "Escolha a qualidade"
         m["downloads_parallel_title"] = "Downloads simultâneos"
         m["downloads_parallel_desc"] = "Quantos itens são baixados ao mesmo tempo. As conversões do servidor correm sempre uma de cada vez."
+        m["downloads_notif_channel"] = "Downloads"
+        m["downloads_notif_multi"] = "{count} downloads"
         m["downloads_scope_next_1"] = "Próximo episódio"
         m["downloads_scope_next_5"] = "Próximos 5 episódios"
         m["downloads_scope_next_10"] = "Próximos 10 episódios"
