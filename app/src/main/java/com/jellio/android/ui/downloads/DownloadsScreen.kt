@@ -202,6 +202,7 @@ fun DownloadsScreen(
                     onPauseAll = { viewModel.pauseAll() },
                     onResumeAll = { viewModel.resumeAll() },
                     onToggleAutoDelete = { viewModel.setAutoDeleteCompleted(it) },
+                    onSetParallel = { viewModel.setMaxParallelDownloads(it) },
                 )
             }
 
@@ -271,6 +272,7 @@ private fun StorageSummaryCard(
     onPauseAll: () -> Unit,
     onResumeAll: () -> Unit,
     onToggleAutoDelete: (Boolean) -> Unit,
+    onSetParallel: (Int) -> Unit,
 ) {
     Surface(
         color = JellioBgElevated,
@@ -429,6 +431,32 @@ private fun StorageSummaryCard(
                         uncheckedBorderColor = JellioBorder,
                     ),
                 )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+            HorizontalDivider(color = JellioBorder.copy(alpha = 0.6f))
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = com.jellio.android.ui.i18n.string("downloads_parallel_title"),
+                color = JellioText,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            Text(
+                text = com.jellio.android.ui.i18n.string("downloads_parallel_desc"),
+                color = JellioTextSecondary,
+                fontSize = 11.sp,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (1..3).forEach { n ->
+                    FilterChip(
+                        selected = uiState.maxParallelDownloads == n,
+                        onClick = { onSetParallel(n) },
+                        label = { Text(n.toString()) },
+                    )
+                }
             }
         }
     }

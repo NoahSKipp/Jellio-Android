@@ -1032,6 +1032,8 @@ internal object StringsPl {
         m["menu_download_episodes"] = "Pobierz odcinki"
         m["downloads_choose_episodes"] = "Które odcinki?"
         m["downloads_choose_quality"] = "Wybierz jakość"
+        m["downloads_parallel_title"] = "Jednoczesne pobierania"
+        m["downloads_parallel_desc"] = "Ile pozycji pobiera się jednocześnie. Konwersje na serwerze zawsze działają pojedynczo."
         m["downloads_scope_next_1"] = "Następny odcinek"
         m["downloads_scope_next_5"] = "Następne 5 odcinków"
         m["downloads_scope_next_10"] = "Następne 10 odcinków"

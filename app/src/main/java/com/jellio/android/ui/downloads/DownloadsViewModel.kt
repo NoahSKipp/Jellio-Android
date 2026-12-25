@@ -44,6 +44,7 @@ data class DownloadsUiState(
     val pausedCount: Int = 0,
     val hasActiveOrQueued: Boolean = false,
     val autoDeleteCompleted: Boolean = true,
+    val maxParallelDownloads: Int = 2,
     val isSyncingQueue: Boolean = false,
     val syncStatusMessage: String? = null,
 )
@@ -65,8 +66,10 @@ class DownloadsViewModel @Inject constructor(
         selectedFilter,
         autoDeleteState,
         syncingState,
-        syncMessageState,
-    ) { items, filter, autoDelete, isSyncing, syncMsg ->
+        syncMessageState.combine(offlineDownloadManager.maxParallelDownloads) { msg, parallel -> msg to parallel },
+    ) { items, filter, autoDelete, isSyncing, syncPair ->
+        val syncMsg = syncPair.first
+        val parallel = syncPair.second
         val totalDiskBytes = items.sumOf { entry ->
             when {
                 entry.totalBytes > 0L -> entry.totalBytes
@@ -142,6 +145,7 @@ class DownloadsViewModel @Inject constructor(
             pausedCount = pausedCount,
             hasActiveOrQueued = activeCount > 0,
             autoDeleteCompleted = autoDelete,
+            maxParallelDownloads = parallel,
             isSyncingQueue = isSyncing,
             syncStatusMessage = syncMsg,
         )
@@ -161,6 +165,10 @@ class DownloadsViewModel @Inject constructor(
         offlineDownloadManager.setAutoDeleteWatchedEnabled(enabled)
         offlineDownloadManager.setAutoDeleteReadEnabled(enabled)
         autoDeleteState.value = enabled
+    }
+
+    fun setMaxParallelDownloads(value: Int) {
+        offlineDownloadManager.setMaxParallelDownloads(value)
     }
 
     fun pauseDownload(itemId: String) {

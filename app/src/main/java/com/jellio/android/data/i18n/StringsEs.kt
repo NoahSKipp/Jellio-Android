@@ -1032,6 +1032,8 @@ internal object StringsEs {
         m["menu_download_episodes"] = "Descargar episodios"
         m["downloads_choose_episodes"] = "¿Qué episodios?"
         m["downloads_choose_quality"] = "Elige la calidad"
+        m["downloads_parallel_title"] = "Descargas simultáneas"
+        m["downloads_parallel_desc"] = "Cuántos elementos se descargan a la vez. Las conversiones del servidor se ejecutan siempre de una en una."
         m["downloads_scope_next_1"] = "Siguiente episodio"
         m["downloads_scope_next_5"] = "Siguientes 5 episodios"
         m["downloads_scope_next_10"] = "Siguientes 10 episodios"

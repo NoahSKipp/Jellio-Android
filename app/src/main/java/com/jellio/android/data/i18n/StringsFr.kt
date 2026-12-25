@@ -1032,6 +1032,8 @@ internal object StringsFr {
         m["menu_download_episodes"] = "Télécharger les épisodes"
         m["downloads_choose_episodes"] = "Quels épisodes ?"
         m["downloads_choose_quality"] = "Choisissez la qualité"
+        m["downloads_parallel_title"] = "Téléchargements simultanés"
+        m["downloads_parallel_desc"] = "Nombre d'éléments téléchargés en même temps. Les conversions serveur s'exécutent toujours une par une."
         m["downloads_scope_next_1"] = "Épisode suivant"
         m["downloads_scope_next_5"] = "5 prochains épisodes"
         m["downloads_scope_next_10"] = "10 prochains épisodes"

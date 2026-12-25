@@ -1043,6 +1043,8 @@ internal object StringsEn {
         m["menu_download_episodes"] = "Download episodes"
         m["downloads_choose_episodes"] = "Which episodes?"
         m["downloads_choose_quality"] = "Choose quality"
+        m["downloads_parallel_title"] = "Simultaneous downloads"
+        m["downloads_parallel_desc"] = "How many items download at the same time. Server conversions always run one at a time."
         m["downloads_scope_next_1"] = "Next episode"
         m["downloads_scope_next_5"] = "Next 5 episodes"
         m["downloads_scope_next_10"] = "Next 10 episodes"
