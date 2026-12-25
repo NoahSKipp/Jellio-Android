@@ -66,7 +66,7 @@ private fun isDiskFull(e: IOException): Boolean {
 
 object DownloadBackoff {
     const val MAX_ATTEMPTS_WITHOUT_PROGRESS = 8
-    const val BUSY_RECHECK_MS = 3_000L
+    const val BUSY_RECHECK_MS = 15_000L
     private val STEPS_MS = longArrayOf(5_000L, 15_000L, 45_000L, 120_000L)
 
     /** Delay before retry number [attempt] (1-based); capped at the last step. */

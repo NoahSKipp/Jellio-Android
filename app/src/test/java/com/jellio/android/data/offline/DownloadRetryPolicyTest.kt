@@ -99,7 +99,7 @@ class DownloadRetryPolicyTest {
     fun busyWaitDoesNotCountAsAttempt() {
         val t = RetryTracker()
         repeat(20) {
-            assertEquals(RetryDecision.Retry(3_000L), t.onTransientFailure(0L, true, countsAsAttempt = false))
+            assertEquals(RetryDecision.Retry(15_000L), t.onTransientFailure(0L, true, countsAsAttempt = false))
         }
         assertEquals(0, t.attemptsWithoutProgress)
     }

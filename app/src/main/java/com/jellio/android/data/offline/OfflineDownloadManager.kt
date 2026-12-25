@@ -8,6 +8,7 @@ import com.jellio.android.data.books.ClaimConversionRequest
 import com.jellio.android.data.books.ReadingProgressDto
 import com.jellio.android.data.model.BaseItemDto
 import com.jellio.android.data.model.PlaybackInfoRequest
+import com.jellio.android.data.model.PlaybackInfoResponseDto
 import com.jellio.android.data.model.UserDataUpdate
 import com.jellio.android.data.network.JellyfinApi
 import com.jellio.android.data.session.SessionManager
@@ -19,7 +20,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,8 +41,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.Retrofit
+import okio.buffer
+import okio.sink
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -156,6 +163,34 @@ class OfflineDownloadManager @Inject constructor(
 
     private val activeJobs = ConcurrentHashMap<String, Job>()
     private var processorJob: Job? = null
+
+    private val connectivity by lazy { DownloadConnectivity(context) }
+    private val wakeSignal = Channel<Unit>(Channel.CONFLATED)
+    private val retryTrackers = ConcurrentHashMap<String, RetryTracker>()
+    private val notBefore = ConcurrentHashMap<String, Long>()
+    private val busyWaiting: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val transcodeIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val activeTranscodes: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    private val offlinePrefs by lazy {
+        context.getSharedPreferences("jellio_offline_prefs", Context.MODE_PRIVATE)
+    }
+    private val _maxParallel = MutableStateFlow(
+        DownloadScheduler.clampParallel(
+            runCatching {
+                context.getSharedPreferences("jellio_offline_prefs", Context.MODE_PRIVATE)
+                    .getInt("max_parallel_downloads", DownloadScheduler.DEFAULT_PARALLEL)
+            }.getOrDefault(DownloadScheduler.DEFAULT_PARALLEL),
+        ),
+    )
+    val maxParallelDownloads: StateFlow<Int> = _maxParallel.asStateFlow()
+
+    fun setMaxParallelDownloads(value: Int) {
+        val clamped = DownloadScheduler.clampParallel(value)
+        _maxParallel.value = clamped
+        runCatching { offlinePrefs.edit().putInt("max_parallel_downloads", clamped).apply() }
+        wakeSignal.trySend(Unit)
+    }
 
     private val _downloads = MutableStateFlow<List<OfflineDownloadItem>>(emptyList())
     val downloads: StateFlow<List<OfflineDownloadItem>> = _downloads.asStateFlow()
@@ -348,18 +383,20 @@ class OfflineDownloadManager @Inject constructor(
 
     suspend fun pauseDownload(itemId: String) {
         val normalized = normalizeId(itemId)
-        activeJobs.remove(normalized)?.cancel()
         updateItem(normalized) { current ->
             if (current.status == OfflineDownloadItem.STATUS_DOWNLOADING || current.status == OfflineDownloadItem.STATUS_QUEUED) {
-                current.copy(status = OfflineDownloadItem.STATUS_PAUSED)
+                current.copy(status = OfflineDownloadItem.STATUS_PAUSED, errorMessage = null)
             } else {
                 current
             }
         }
+        clearRetryState(normalized)
+        activeJobs[normalized]?.cancel()
     }
 
     suspend fun resumeDownload(itemId: String) {
         val normalized = normalizeId(itemId)
+        clearRetryState(normalized)
         updateItem(normalized) { current ->
             if (current.status == OfflineDownloadItem.STATUS_PAUSED || current.status == OfflineDownloadItem.STATUS_FAILED) {
                 current.copy(status = OfflineDownloadItem.STATUS_QUEUED, errorMessage = null)
@@ -376,15 +413,15 @@ class OfflineDownloadManager @Inject constructor(
 
     suspend fun deleteDownload(itemId: String) {
         val normalized = normalizeId(itemId)
-        activeJobs.remove(normalized)?.cancel()
         val removed = stateMutex.withLock {
             val current = _downloads.value
             val target = current.firstOrNull { normalizeId(it.id) == normalized }
-            val next = current.filterNot { normalizeId(it.id) == normalized }
-            _downloads.value = next
-            persistManifestLocked(next)
+            _downloads.update { list -> list.filterNot { normalizeId(it.id) == normalized } }
+            persistManifestLocked(_downloads.value)
             target
         }
+        clearRetryState(normalized)
+        activeJobs[normalized]?.cancel()
         if (removed != null) {
             withContext(Dispatchers.IO) {
                 runCatching { itemDir(removed.userId, removed.id).deleteRecursively() }
@@ -565,29 +602,92 @@ class OfflineDownloadManager @Inject constructor(
         sentCount
     }
 
+    private fun clearRetryState(id: String) {
+        retryTrackers.remove(id)
+        notBefore.remove(id)
+        busyWaiting.remove(id)
+    }
+
+    private fun onNetworkBack() {
+        notBefore.clear()
+        wakeSignal.trySend(Unit)
+    }
+
+    private fun isRunnable(it: OfflineDownloadItem): Boolean =
+        it.status == OfflineDownloadItem.STATUS_QUEUED ||
+            (it.status == OfflineDownloadItem.STATUS_DOWNLOADING && !activeJobs.containsKey(it.id))
+
     private fun triggerQueueProcessing() {
+        wakeSignal.trySend(Unit)
         synchronized(queueWakeLock) {
             if (processorJob?.isActive == true) return
-            processorJob = scope.launch {
-                try {
-                    while (isActive) {
-                        val next = _downloads.value.firstOrNull {
-                            it.status == OfflineDownloadItem.STATUS_QUEUED ||
-                                (it.status == OfflineDownloadItem.STATUS_DOWNLOADING && !activeJobs.containsKey(it.id))
-                        } ?: break
+            processorJob = scope.launch { runProcessor() }
+        }
+    }
 
-                        val job = scope.launch { executeDownload(next) }
-                        activeJobs[next.id] = job
-                        job.join()
-                        activeJobs.remove(next.id)
+    private suspend fun runProcessor() {
+        connectivity.register { onNetworkBack() }
+        try {
+            while (true) {
+                val now = System.currentTimeMillis()
+                val queued = _downloads.value.filter { isRunnable(it) }
+                val candidates = queued
+                    .filter { !activeJobs.containsKey(it.id) }
+                    .map { SchedulerCandidate(it.id, it.id in transcodeIds, notBefore[it.id] ?: 0L) }
+                val toStart = DownloadScheduler.selectStartable(
+                    candidates = candidates,
+                    runningCount = activeJobs.size,
+                    runningTranscodes = activeTranscodes.size,
+                    maxParallel = _maxParallel.value,
+                    nowMs = now,
+                )
+                for (id in toStart) {
+                    val entry = queued.firstOrNull { it.id == id } ?: continue
+                    val job = scope.launch(start = CoroutineStart.LAZY) { executeDownload(entry) }
+                    activeJobs[id] = job
+                    job.invokeOnCompletion {
+                        activeJobs.remove(id, job)
+                        if (busyWaiting.isNotEmpty()) {
+                            busyWaiting.forEach { notBefore.remove(it) }
+                        }
+                        wakeSignal.trySend(Unit)
                     }
-                } finally {
-                    synchronized(queueWakeLock) {
-                        processorJob = null
-                    }
+                    job.start()
+                }
+                if (activeJobs.isEmpty() && queued.isEmpty()) break
+                val nextReady = candidates.filter { it.readyAtMs > now }.minOfOrNull { it.readyAtMs }
+                val timeout = when {
+                    nextReady != null -> (nextReady - now).coerceAtLeast(50L)
+                    activeJobs.isEmpty() -> 5_000L
+                    else -> null
+                }
+                if (timeout != null) {
+                    withTimeoutOrNull(timeout) { wakeSignal.receive() }
+                } else {
+                    wakeSignal.receive()
                 }
             }
+        } finally {
+            connectivity.unregister()
+            synchronized(queueWakeLock) {
+                processorJob = null
+            }
+            // An item queued while the loop was exiting would otherwise wait for the next trigger.
+            if (_downloads.value.any { isRunnable(it) }) triggerQueueProcessing()
         }
+    }
+
+    private fun tryAcquireTranscode(id: String): Boolean = synchronized(activeTranscodes) {
+        if (activeTranscodes.isEmpty() || id in activeTranscodes) {
+            activeTranscodes.add(id)
+            true
+        } else {
+            false
+        }
+    }
+
+    private fun releaseTranscode(id: String) {
+        activeTranscodes.remove(id)
     }
 
     private suspend fun executeDownload(initial: OfflineDownloadItem) {
@@ -603,24 +703,46 @@ class OfflineDownloadManager @Inject constructor(
                 "audiobook" -> downloadAudiobookItem(initial, dir)
                 else -> throw IllegalArgumentException("Unsupported offline download kind: ${initial.kind}")
             }
+            clearRetryState(initial.id)
         } catch (ce: CancellationException) {
             throw ce
         } catch (t: Throwable) {
             val current = getDownload(initial.id, initial.userId)
-            if (current != null && current.status != OfflineDownloadItem.STATUS_PAUSED) {
-                updateItem(initial.id) {
-                    it.copy(
-                        status = OfflineDownloadItem.STATUS_FAILED,
-                        errorMessage = t.message ?: "Download failed",
-                    )
+            if (current == null || current.status == OfflineDownloadItem.STATUS_PAUSED) return
+            if (classifyFailure(t) == FailureKind.TRANSIENT) {
+                val transient = t as? TransientDownloadException
+                val tracker = retryTrackers.getOrPut(initial.id) { RetryTracker() }
+                val decision = tracker.onTransientFailure(
+                    bytesNow = current.bytesDownloaded,
+                    networkAvailable = connectivity.isOnline(),
+                    countsAsAttempt = transient?.countsAsAttempt ?: true,
+                )
+                if (decision is RetryDecision.Retry) {
+                    notBefore[initial.id] = System.currentTimeMillis() + decision.delayMs
+                    if (transient != null && !transient.countsAsAttempt) busyWaiting.add(initial.id)
+                    Log.w("OfflineDownloadManager", "Transient failure, retrying in ${decision.delayMs} ms", t)
+                    updateItem(initial.id) {
+                        it.copy(
+                            status = OfflineDownloadItem.STATUS_QUEUED,
+                            errorMessage = transient?.waitingText ?: "Waiting for network",
+                        )
+                    }
+                    return
                 }
+            }
+            clearRetryState(initial.id)
+            updateItem(initial.id) {
+                it.copy(
+                    status = OfflineDownloadItem.STATUS_FAILED,
+                    errorMessage = t.message ?: "Download failed",
+                )
             }
         }
     }
 
     private suspend fun downloadVideoItem(item: OfflineDownloadItem, dir: File) {
         val server = sessionManager.serverAddress()?.trimEnd('/')
-            ?: throw IOException("No server configured")
+            ?: throw PermanentDownloadException("No server configured")
         val quality = item.videoQuality ?: "high"
         val (maxHeight, targetBitrate) = when (quality) {
             "low" -> 480 to 1_000_000L
@@ -629,17 +751,8 @@ class OfflineDownloadManager @Inject constructor(
             else -> 0 to 0L
         }
 
-        val playbackInfo = runCatching {
-            jellyfinApi.getPlaybackInfo(
-                itemId = item.id,
-                body = PlaybackInfoRequest(
-                    UserId = item.userId,
-                    EnableDirectPlay = true,
-                    EnableDirectStream = true,
-                    EnableTranscoding = true,
-                ),
-            )
-        }.getOrNull()
+        // A failed lookup must not silently become a server transcode; retry, then treat as transient.
+        val playbackInfo = fetchPlaybackInfo(item, tolerateFailure = quality == "original")
         val mediaSource = playbackInfo?.MediaSources?.firstOrNull()
         val mediaSourceId = mediaSource?.Id
         val playSessionId = playbackInfo?.PlaySessionId ?: "jellio-offline-${System.currentTimeMillis()}"
@@ -662,35 +775,45 @@ class OfflineDownloadManager @Inject constructor(
             }
         }
 
+        if (needsTranscode) {
+            transcodeIds.add(item.id)
+            if (!tryAcquireTranscode(item.id)) {
+                throw TransientDownloadException(
+                    "Another server conversion is running",
+                    waitingText = "Waiting for server conversion slot",
+                    countsAsAttempt = false,
+                )
+            }
+        } else {
+            transcodeIds.remove(item.id)
+        }
+
         var claimedSlotId: String? = null
         var heartbeatJob: Job? = null
-        if (needsTranscode) {
-            val claimResp = runCatching {
-                booksApi.claimConversionSlot(ClaimConversionRequest(ItemId = item.id))
-            }.getOrNull()
-            if (claimResp?.code() == 429) {
-                updateItem(item.id) {
-                    it.copy(
-                        status = OfflineDownloadItem.STATUS_QUEUED,
-                        errorMessage = "Waiting for server conversion slot",
+        try {
+            if (needsTranscode) {
+                val claimResp = runCatching {
+                    booksApi.claimConversionSlot(ClaimConversionRequest(ItemId = item.id))
+                }.getOrNull()
+                if (claimResp?.code() == 429) {
+                    throw TransientDownloadException(
+                        "Server conversion slots busy",
+                        waitingText = "Waiting for server conversion slot",
+                        countsAsAttempt = false,
                     )
                 }
-                delay(15_000L)
-                throw IOException("Server conversion slots busy")
-            }
-            claimedSlotId = claimResp?.body()?.SlotId
-            if (!claimedSlotId.isNullOrBlank()) {
-                val slotId = claimedSlotId
-                heartbeatJob = scope.launch {
-                    while (isActive) {
-                        delay(20_000L)
-                        runCatching { booksApi.heartbeatConversionSlot(slotId) }
+                claimedSlotId = claimResp?.body()?.SlotId
+                if (!claimedSlotId.isNullOrBlank()) {
+                    val slotId = claimedSlotId
+                    heartbeatJob = scope.launch {
+                        while (isActive) {
+                            delay(20_000L)
+                            runCatching { booksApi.heartbeatConversionSlot(slotId) }
+                        }
                     }
                 }
             }
-        }
 
-        try {
             val ext = if (needsTranscode) "mp4" else (mediaSource?.Container?.lowercase(Locale.US) ?: "mkv")
             val targetFile = File(dir, "video.$ext")
             streamToFile(
@@ -719,6 +842,7 @@ class OfflineDownloadManager @Inject constructor(
                 )
             }
         } finally {
+            if (needsTranscode) releaseTranscode(item.id)
             heartbeatJob?.cancel()
             if (!claimedSlotId.isNullOrBlank()) {
                 runCatching { booksApi.releaseConversionSlot(claimedSlotId) }
@@ -726,9 +850,35 @@ class OfflineDownloadManager @Inject constructor(
         }
     }
 
+    private suspend fun fetchPlaybackInfo(item: OfflineDownloadItem, tolerateFailure: Boolean): PlaybackInfoResponseDto? {
+        var lastError: Throwable? = null
+        val backoffMs = longArrayOf(500L, 1_500L)
+        for (attempt in 0..backoffMs.size) {
+            try {
+                return jellyfinApi.getPlaybackInfo(
+                    itemId = item.id,
+                    body = PlaybackInfoRequest(
+                        UserId = item.userId,
+                        EnableDirectPlay = true,
+                        EnableDirectStream = true,
+                        EnableTranscoding = true,
+                    ),
+                )
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                lastError = t
+                if (classifyFailure(t) == FailureKind.PERMANENT) break
+                if (attempt < backoffMs.size) delay(backoffMs[attempt])
+            }
+        }
+        if (tolerateFailure) return null
+        throw lastError ?: IOException("Playback info unavailable")
+    }
+
     private suspend fun downloadBookItem(item: OfflineDownloadItem, dir: File, isManga: Boolean) {
         val server = sessionManager.serverAddress()?.trimEnd('/')
-            ?: throw IOException("No server configured")
+            ?: throw PermanentDownloadException("No server configured")
 
         val streamChapterId = item.streamChapterId
         val ext = if (isManga || streamChapterId != null) {
@@ -798,7 +948,7 @@ class OfflineDownloadManager @Inject constructor(
 
     private suspend fun downloadAudiobookItem(item: OfflineDownloadItem, dir: File) {
         val server = sessionManager.serverAddress()?.trimEnd('/')
-            ?: throw IOException("No server configured")
+            ?: throw PermanentDownloadException("No server configured")
 
         val tracks = item.tracksSnapshot.ifEmpty {
             if (item.audiobookTracks.isNotEmpty()) {
@@ -885,8 +1035,12 @@ class OfflineDownloadManager @Inject constructor(
 
         withContext(Dispatchers.IO) {
             downloadClient.newCall(reqBuilder.build()).execute().use { response ->
+                if (response.code == 416 && existingBytes > 0L) {
+                    partFile.delete()
+                    throw TransientDownloadException("Stale partial file, restarting")
+                }
                 if (!response.isSuccessful && response.code != 206) {
-                    throw IOException("HTTP ${response.code} downloading ${dest.name}")
+                    throw DownloadHttpException(response.code, "HTTP ${response.code} downloading ${dest.name}")
                 }
                 val isResumed = response.code == 206 && existingBytes > 0L
                 val body = response.body ?: throw IOException("Empty response body")
@@ -897,26 +1051,31 @@ class OfflineDownloadManager @Inject constructor(
                     else -> 0L
                 }
                 var downloaded = if (isResumed) existingBytes else 0L
+                var reported = -1L
                 var lastEmit = 0L
 
-                body.byteStream().use { input ->
-                    FileOutputStream(partFile, isResumed).use { output ->
-                        val buffer = ByteArray(64 * 1024)
+                val source = body.source()
+                try {
+                    partFile.sink(append = isResumed).buffer().use { sink ->
                         while (true) {
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            output.write(buffer, 0, read)
+                            ensureActive()
+                            val read = source.read(sink.buffer, READ_CHUNK_BYTES)
+                            if (read < 0L) break
+                            sink.emitCompleteSegments()
                             downloaded += read
                             val now = System.currentTimeMillis()
-                            if (now - lastEmit >= 350L) {
+                            if (now - lastEmit >= PROGRESS_INTERVAL_MS) {
                                 lastEmit = now
+                                reported = downloaded
                                 onProgress(downloaded, totalBytes)
                             }
                         }
-                        output.flush()
+                        sink.flush()
                     }
+                } finally {
+                    // Keep the stored byte count honest so a retry can tell whether progress was made.
+                    if (downloaded != reported) onProgress(downloaded, totalBytes)
                 }
-                onProgress(downloaded, totalBytes)
             }
 
             if (dest.exists()) dest.delete()
@@ -969,28 +1128,29 @@ class OfflineDownloadManager @Inject constructor(
         return if (file.renameTo(renamed)) renamed else file
     }
 
-    private suspend fun updateProgress(itemId: String, progress: Float, downloaded: Long, total: Long) {
+    private fun updateProgress(itemId: String, progress: Float, downloaded: Long, total: Long) {
         val normalized = normalizeId(itemId)
-        val currentList = _downloads.value
-        val next = currentList.map { entry ->
-            if (normalizeId(entry.id) == normalized) {
-                entry.copy(
-                    progress = progress,
-                    bytesDownloaded = downloaded,
-                    totalBytes = if (total > 0L) total else entry.totalBytes,
-                )
-            } else {
-                entry
+        _downloads.update { list ->
+            list.map { entry ->
+                if (normalizeId(entry.id) == normalized) {
+                    entry.copy(
+                        progress = progress,
+                        bytesDownloaded = downloaded,
+                        totalBytes = if (total > 0L) total else entry.totalBytes,
+                    )
+                } else {
+                    entry
+                }
             }
         }
-        _downloads.value = next
     }
 
     private suspend fun upsertItem(item: OfflineDownloadItem) {
         val normalized = normalizeId(item.id)
         stateMutex.withLock {
-            val next = _downloads.value.filterNot { normalizeId(it.id) == normalized } + item
-            _downloads.value = next.sortedByDescending { it.createdAt }
+            _downloads.update { list ->
+                (list.filterNot { normalizeId(it.id) == normalized } + item).sortedByDescending { it.createdAt }
+            }
             persistManifestLocked(_downloads.value)
         }
     }
@@ -998,19 +1158,12 @@ class OfflineDownloadManager @Inject constructor(
     private suspend fun updateItem(itemId: String, transform: (OfflineDownloadItem) -> OfflineDownloadItem) {
         val normalized = normalizeId(itemId)
         stateMutex.withLock {
-            var changed = false
-            val next = _downloads.value.map { entry ->
-                if (normalizeId(entry.id) == normalized) {
-                    changed = true
-                    transform(entry)
-                } else {
-                    entry
-                }
+            val before = _downloads.value
+            if (before.none { normalizeId(it.id) == normalized }) return@withLock
+            _downloads.update { list ->
+                list.map { entry -> if (normalizeId(entry.id) == normalized) transform(entry) else entry }
             }
-            if (changed) {
-                _downloads.value = next
-                persistManifestLocked(next)
-            }
+            persistManifestLocked(_downloads.value)
         }
     }
 
@@ -1066,6 +1219,9 @@ class OfflineDownloadManager @Inject constructor(
         raw.replace("-", "").lowercase(Locale.US)
 
     companion object {
+        private const val READ_CHUNK_BYTES = 256L * 1024L
+        private const val PROGRESS_INTERVAL_MS = 500L
+
         fun isoNowUtc(): String {
             val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
             sdf.timeZone = TimeZone.getTimeZone("UTC")
