@@ -106,6 +106,15 @@ fun isBigRelease(version: String): Boolean {
 
 val CHANGELOG_RELEASES = listOf(
     ChangelogRelease(
+        version = "0.8.0",
+        title = "What's New in Jellio",
+        subtitle = "Version 0.8.0",
+        features = listOf(
+            ChangelogFeature(Icons.Filled.Sync, "Downloads Keep Going in the Background", "Offline downloads now run in a foreground service with a progress notification, so Android no longer cuts them off when the app is in the background or the screen is off. If the connection drops, they wait and retry by themselves, and continue as soon as the network is back."),
+            ChangelogFeature(Icons.Filled.Speed, "Faster Downloads", "Several downloads can run at the same time. Choose 1 to 3 simultaneous downloads in the Downloads screen. Downloads that need a server conversion still go one at a time. A failed playback check no longer quietly turns a download into a slow conversion."),
+        ),
+    ),
+    ChangelogRelease(
         version = "0.7.2",
         title = "What's New in Jellio",
         subtitle = "Version 0.7.2",
