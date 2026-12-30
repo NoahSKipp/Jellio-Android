@@ -106,6 +106,9 @@ class CardMenuExtras internal constructor(
         }
     }
 
+    // Opens the episode and quality picker for a show, season or film.
+    fun requestDownload(item: BaseItemDto) = askDownload(item)
+
     internal fun download(item: BaseItemDto, scope: EpisodeScope?, quality: DownloadQuality) {
         viewModel.download(session, item, scope, quality) { message ->
             Toast.makeText(context, message, Toast.LENGTH_LONG).show()

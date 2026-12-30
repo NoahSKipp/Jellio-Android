@@ -304,7 +304,9 @@ fun DetailScreen(
                                     } else {
                                         null
                                     },
-                                    onDownload = if (onDownloadItem != null && item.Type != "Series" && item.Type != "Season") {
+                                    onDownload = if (item.Type == "Series") {
+                                        { cardMenuExtras.requestDownload(item) }
+                                    } else if (onDownloadItem != null && item.Type != "Season") {
                                         { onDownloadItem(item) }
                                     } else {
                                         null
@@ -341,12 +343,17 @@ fun DetailScreen(
                     if (showSeasons) {
                         val onEpisodeClickAction = if (item.Type == "Episode") onNavigateToDetailReplace else onNavigateToDetail
                         val currentEpisodeId = if (item.Type == "Episode") item.Id else null
+                        val downloadSeriesId = item.SeriesId ?: item.Id
+                        val seasonDownloadTarget = uiState.selectedSeasonId?.let { seasonId ->
+                            BaseItemDto(Id = seasonId, Name = uiState.selectedSeason?.Name, Type = "Season", SeriesId = downloadSeriesId)
+                        }
                         if (isCompactPortrait) {
                             item(key = "seasons_header", contentType = "seasons_header") {
                                 SeasonsHeader(
                                     state = uiState,
                                     horizontalPad = 16.dp,
                                     onSelectSeason = { seasonId -> viewModel.selectSeason(session, item.SeriesId ?: item.Id, seasonId, byUser = true) },
+                                    onDownloadSeason = seasonDownloadTarget?.let { target -> { cardMenuExtras.requestDownload(target) } },
                                 )
                             }
                             items(
@@ -373,6 +380,7 @@ fun DetailScreen(
                                     onEpisodeClick = onEpisodeClickAction,
                                     onEpisodeOptions = { episode -> episodeMenuTarget = episode },
                                     onEpisodeFocused = { episodeId -> viewModel.preloadEpisode(episodeId) },
+                                    onDownloadSeason = seasonDownloadTarget?.let { target -> { cardMenuExtras.requestDownload(target) } },
                                 )
                             }
                         }
@@ -1196,6 +1204,30 @@ private fun IconActionButton(
     }
 }
 
+// The "Episodes" heading with the pill that downloads the chosen season.
+@Composable
+private fun EpisodesTitleRow(horizontalPad: androidx.compose.ui.unit.Dp, onDownloadSeason: (() -> Unit)?) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = horizontalPad, end = horizontalPad, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = com.jellio.android.ui.i18n.string("detail_episodes"),
+            style = MaterialTheme.typography.titleMedium,
+            color = JellioText,
+        )
+        if (onDownloadSeason != null) {
+            CompactActionPill(
+                icon = Icons.Filled.Download,
+                label = com.jellio.android.ui.i18n.string("menu_download_season"),
+                active = false,
+                onClick = onDownloadSeason,
+            )
+        }
+    }
+}
+
 @Composable
 private fun CompactActionPill(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -1258,14 +1290,10 @@ private fun SeasonsHeader(
     state: DetailUiState,
     horizontalPad: androidx.compose.ui.unit.Dp,
     onSelectSeason: (String) -> Unit,
+    onDownloadSeason: (() -> Unit)? = null,
 ) {
     Column(modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)) {
-        Text(
-            text = com.jellio.android.ui.i18n.string("detail_episodes"),
-            style = MaterialTheme.typography.titleMedium,
-            color = JellioText,
-            modifier = Modifier.padding(start = horizontalPad, bottom = 12.dp),
-        )
+        EpisodesTitleRow(horizontalPad, onDownloadSeason)
         if (state.seasons.isNotEmpty()) {
             val seasonsListState = rememberLazyListState()
             LaunchedEffect(state.selectedSeasonId, state.seasons) {
@@ -1505,6 +1533,7 @@ private fun SeasonsSection(
     onEpisodeClick: (String) -> Unit,
     onEpisodeOptions: (BaseItemDto) -> Unit,
     onEpisodeFocused: (String) -> Unit,
+    onDownloadSeason: (() -> Unit)? = null,
 ) {
     if (state.seasons.isEmpty() && state.selectedSeasonEpisodes.isEmpty()) return
     // The episode the row was brought to, or the user took over first; saveable
@@ -1515,7 +1544,7 @@ private fun SeasonsSection(
     val isCompact = com.jellio.android.ui.common.isCompactScreen()
     val horizontalPad = if (isCompact) 16.dp else 48.dp
     Column(modifier = Modifier.padding(top = 16.dp)) {
-        Text(text = com.jellio.android.ui.i18n.string("detail_episodes"), style = MaterialTheme.typography.titleMedium, color = JellioText, modifier = Modifier.padding(start = horizontalPad, bottom = 12.dp))
+        EpisodesTitleRow(horizontalPad, onDownloadSeason)
         if (state.seasons.isNotEmpty()) {
             val seasonsListState = rememberLazyListState()
             LaunchedEffect(state.selectedSeasonId, state.seasons) {
