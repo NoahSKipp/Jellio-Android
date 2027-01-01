@@ -106,6 +106,14 @@ fun isBigRelease(version: String): Boolean {
 
 val CHANGELOG_RELEASES = listOf(
     ChangelogRelease(
+        version = "0.9.0",
+        title = "What's New in Jellio",
+        subtitle = "Version 0.9.0",
+        features = listOf(
+            ChangelogFeature(Icons.Filled.Sync, "Download Whole Shows and Seasons", "Show pages now have a Download button and season pages a Download season button. Pick the next episode, the next 5 or 10, all unwatched episodes, or the whole show or season, then the quality. Episodes you already have are skipped."),
+        ),
+    ),
+    ChangelogRelease(
         version = "0.8.0",
         title = "What's New in Jellio",
         subtitle = "Version 0.8.0",
